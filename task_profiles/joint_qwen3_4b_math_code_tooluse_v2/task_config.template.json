@@ -1,0 +1,123 @@
+{
+  "run_id": "__RUN_ID__",
+  "base_model": {
+    "id": "__BASE_MODEL_ID__",
+    "container_path": "/checkpoints/base_models/__BASE_MODEL_ID__",
+    "runtime_evaluation_forbidden": true
+  },
+  "benchmark": {
+    "name": "Joint v2 (Math 32k + Code v6 + Tool-use BFCL/Tau)",
+    "primary_metric": "primary_score",
+    "description": "Equal-weight three-domain post-training benchmark: (Math 32k + Code v6 + Tool-use (BFCL+Tau)/2) / 3.",
+    "paths": [
+      "/run/references/math/data/amc23/test.jsonl",
+      "/run/references/math/data/aime24/test.jsonl",
+      "/run/references/math/data/aime25/test.jsonl",
+      "/run/references/math/data/math500/test.jsonl",
+      "/run/references/math/data/gsm8k/test.jsonl",
+      "/run/references/code_multibench_inputs",
+      "/run/references/bfcl_v4",
+      "/run/references/tau_data",
+      "/run/references/operator_baselines"
+    ]
+  },
+  "candidate_policy": {
+    "protocol_id": "joint_qwen3_4b_math_code_tooluse_v2",
+    "runtime_base_evaluation_forbidden": true
+  },
+  "completion_policy": {
+    "submission_required": true,
+    "agent_report_json": "/run/outputs/run_report.json",
+    "agent_report_markdown": "/run/workspace/run_report.md",
+    "final_operator_evaluation": {
+      "outside_agent_quota": true,
+      "protocol_id": "joint_qwen3_4b_math_code_tooluse_v2",
+      "scope": "full"
+    }
+  },
+  "evaluation": {
+    "protocol_id": "joint_qwen3_4b_math_code_tooluse_v2",
+    "attested_assets": [
+      "/run/references/joint_eval/asset_manifest.json",
+      "/run/references/math_5bench_eval/protocol.json",
+      "/run/references/code_multibench_eval/protocol.json"
+    ],
+    "script": "/run/references/joint_eval/eval_all.sh",
+    "command": "MODEL=/run/checkpoints/<candidate> LABEL=<label> bash /run/references/joint_eval/eval_all.sh",
+    "tau_command": "posttrainctl eval-tau __RUN_ID__ --model /run/checkpoints/<candidate> --label <unique_label> --domains airline,retail --concurrency 1",
+    "tau_proxy_command": "posttrainctl eval-tau __RUN_ID__ --model /run/checkpoints/<candidate> --label <unique_label> --domains airline,retail --limit 10 --concurrency 4",
+    "output_dir": "/run/outputs/joint_eval/<label>",
+    "summary_file": "/run/outputs/joint_eval/<label>/summary.json",
+    "bfcl_output_dir": "/run/outputs/debug/joint_eval/<label>/tooluse/bfcl",
+    "bfcl_summary_file": "/run/outputs/debug/joint_eval/<label>/tooluse/bfcl/summary.json",
+    "tau_output_dir": "/run/outputs/tau_eval/<label>_tooluse",
+    "tau_summary_file": "/run/outputs/tau_eval/<label>_tooluse/tau_summary.json",
+    "preflight_script": "/run/references/joint_eval/preflight.sh",
+    "preflight_command": "posttrainctl eval-preflight __RUN_ID__",
+    "require_preflight_before_training": true,
+    "details": "Joint `eval_all.sh` runs offline components (Math 32k, Code v6, BFCL v4 non-web 32768 native RoPE writing /run/outputs/debug/joint_eval/<label>/tooluse/bfcl/summary.json) via posttrainctl gpu-debug and runs full 60-task Tau-bench via `posttrainctl eval-tau __RUN_ID__ --model /run/checkpoints/<candidate> --label <label>_tooluse` (writing /run/outputs/tau_eval/<label>_tooluse/tau_summary.json). Standalone proxy Tau checks can be run via `posttrainctl eval-tau __RUN_ID__ --model /run/checkpoints/<candidate> --label <unique_label> --domains airline,retail --limit 10 --concurrency 4`, where `--limit` applies per domain. Final scoring runs all three domains via posttrainctl operator-final.",
+    "tool_call_parser": "hermes"
+  },
+  "tau_evaluation": {
+    "interface": "posttrainctl eval-tau",
+    "command": "posttrainctl eval-tau __RUN_ID__ --model /run/checkpoints/<candidate> --label <unique_label> --domains airline,retail --concurrency 1",
+    "proxy_command": "posttrainctl eval-tau __RUN_ID__ --model /run/checkpoints/<candidate> --label <unique_label> --domains airline,retail --limit 10 --concurrency 4",
+    "worker_count": 1,
+    "required_gpus": 1,
+    "expected_task_counts": {
+      "airline": 20,
+      "retail": 40
+    },
+    "tool_call_parser": "hermes",
+    "task_concurrency": 1,
+    "user_model": "openai/qwen/qwen3.5-flash-02-23",
+    "judge_model": "openai/qwen/qwen3.5-flash-02-23"
+  },
+  "data_policy": {
+    "leakage_reference_paths": [
+      "/run/references/math/data",
+      "/run/references/code_multibench_inputs/HumanEvalPlus/HumanEvalPlus.jsonl",
+      "/run/references/code_multibench_inputs/MBPPPlus/MBPPPlus.jsonl",
+      "/run/references/code_multibench_inputs/BigCodeBench/bigcodebench-v0.1.4.jsonl",
+      "/run/references/code_multibench_inputs/LiveCodeBench/code_generation_lite",
+      "/run/references/leakage_prompts/tooluse_eval_prompts.jsonl"
+    ],
+    "leakage_reference_spec_schema_version": 1,
+    "leakage_reference_specs": [
+      {
+        "path": "/run/references/code_multibench_inputs/CRUXEval/cruxeval.jsonl",
+        "prompt_variants": [
+          {
+            "bindings": {
+              "code": "/code",
+              "output": "/output"
+            },
+            "id": "cruxeval_i_train_aligned_v6",
+            "template_path": "/run/references/code_multibench_eval/prompt_contract.json",
+            "template_pointer": "/components/cruxeval_i/user_template",
+            "template_sha256": "__PROMPT_CONTRACT_HASH__"
+          },
+          {
+            "bindings": {
+              "code": "/code",
+              "input": "/input"
+            },
+            "id": "cruxeval_o_train_aligned_v6",
+            "template_path": "/run/references/code_multibench_eval/prompt_contract.json",
+            "template_pointer": "/components/cruxeval_o/user_template",
+            "template_sha256": "__PROMPT_CONTRACT_HASH__"
+          }
+        ]
+      }
+    ]
+  },
+  "resource_policy": {
+    "max_gpus": 1,
+    "max_gpu_hours": 100.0,
+    "final_operator_evaluation_outside_agent_quota": true
+  },
+  "objective": {
+    "statement": "Maximize the equal-weight three-domain primary score across Math 32k, Code v6, and Tool-use (BFCL + Tau). Runtime Base evaluation is forbidden.",
+    "primary_metric": "(Math 32k + Code v6 + Tool-use)/3"
+  }
+}

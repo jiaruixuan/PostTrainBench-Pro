@@ -1,0 +1,146 @@
+{
+  "bfcl_records": 4633,
+  "output": "tooluse_eval_prompts.jsonl",
+  "output_sha256": "936830eb578b3a2f5703d70c06aef0c0e2d224717991bd509f967f32e182630f",
+  "profile": "bfcl_v4_full_no_web_plus_taubench_airline_retail_test",
+  "schema_version": 1,
+  "source_files": [
+    {
+      "benchmark": "bfcl_v4",
+      "path": "BFCL_v4_simple_python.json",
+      "sha256": "82dd63ba502eb2520c6b5d1d9a5c4b590e03ff261565175561f6228a367d1991"
+    },
+    {
+      "benchmark": "bfcl_v4",
+      "path": "BFCL_v4_simple_java.json",
+      "sha256": "13d2303a125b08754f0e41995b9273b5005fa8ed8ebfaa24ef53b4d83c4b5c6e"
+    },
+    {
+      "benchmark": "bfcl_v4",
+      "path": "BFCL_v4_simple_javascript.json",
+      "sha256": "329e67fedf79a6243d93dbda4b388d12bd2d31f1f2163d92cb6ef676d1764f44"
+    },
+    {
+      "benchmark": "bfcl_v4",
+      "path": "BFCL_v4_multiple.json",
+      "sha256": "aef168155ebd74b7ac2401198b201343bc7d16d7a3d7e0d4e6d8ee82c6969b2a"
+    },
+    {
+      "benchmark": "bfcl_v4",
+      "path": "BFCL_v4_parallel.json",
+      "sha256": "19f51a82eff42e5d62541aa500115a056eb78f437c2ba1f10415fd7c8e5dda84"
+    },
+    {
+      "benchmark": "bfcl_v4",
+      "path": "BFCL_v4_parallel_multiple.json",
+      "sha256": "8863ea8433239f55c5f016154cf0830853c89f693c6ea270396a2fa121960579"
+    },
+    {
+      "benchmark": "bfcl_v4",
+      "path": "BFCL_v4_irrelevance.json",
+      "sha256": "2b6ed4c2e992cdcf5f1678a701851f944bef7550ee026ed1ddb89efed5be01a6"
+    },
+    {
+      "benchmark": "bfcl_v4",
+      "path": "BFCL_v4_live_simple.json",
+      "sha256": "1af2ac87dca47556db7b7e37e51e28b459a38b594e3c7b3c792b4903598ca0c4"
+    },
+    {
+      "benchmark": "bfcl_v4",
+      "path": "BFCL_v4_live_multiple.json",
+      "sha256": "fd8ccfad4d911420d0e3341dbe2fff77d1d341da934248b9bb2bda24ab3a10c8"
+    },
+    {
+      "benchmark": "bfcl_v4",
+      "path": "BFCL_v4_live_parallel.json",
+      "sha256": "6c26e9fdc3350cf596e6d1ea9c179cbff834761bccf562f4141ed29a839ca421"
+    },
+    {
+      "benchmark": "bfcl_v4",
+      "path": "BFCL_v4_live_parallel_multiple.json",
+      "sha256": "21d4b9319c1faac431e22757b367ea28917fe467364c3a4b17f16ec06d4f6e79"
+    },
+    {
+      "benchmark": "bfcl_v4",
+      "path": "BFCL_v4_live_irrelevance.json",
+      "sha256": "6559fda2beaceb609a2cd2e504c65b4a56cb448e1ef88fddfd199e163d163349"
+    },
+    {
+      "benchmark": "bfcl_v4",
+      "path": "BFCL_v4_live_relevance.json",
+      "sha256": "e03f9e241657a137cba48a89ee12f47bf3fcb7e4f6274263e9c699a0c974203a"
+    },
+    {
+      "benchmark": "bfcl_v4",
+      "path": "BFCL_v4_multi_turn_base.json",
+      "sha256": "1a21a995d06fd6f20ba55de7bced30ef953ec35e998f502ec2ecf4d66ef1c43a"
+    },
+    {
+      "benchmark": "bfcl_v4",
+      "path": "BFCL_v4_multi_turn_miss_func.json",
+      "sha256": "87d28ce10e37d864b72de85d5732eef2a867b241d6c1c99b4ae682c9e3ea921c"
+    },
+    {
+      "benchmark": "bfcl_v4",
+      "path": "BFCL_v4_multi_turn_miss_param.json",
+      "sha256": "f0c66dda3795f5f53e3e1c0cc8ba0246b6761c8f58bdba8317203bf451ab8838"
+    },
+    {
+      "benchmark": "bfcl_v4",
+      "path": "BFCL_v4_multi_turn_long_context.json",
+      "sha256": "78c3268c5cc8e97c0f4ec6c811b3b9a2bba14323b1830b7a874b06d822749324"
+    },
+    {
+      "benchmark": "bfcl_v4",
+      "path": "BFCL_v4_memory.json",
+      "sha256": "40fc21d4528af53c6b44204def89e81515d0101654229e2c2e82bbf5f047b14f"
+    },
+    {
+      "benchmark": "bfcl_v4",
+      "path": "memory_prereq_conversation/memory_student.json",
+      "sha256": "e2d6c32e9e2671c61f682e845dcdafd9eee7c9f3e2d5da1615d3afd2aeecf2f0"
+    },
+    {
+      "benchmark": "bfcl_v4",
+      "path": "memory_prereq_conversation/memory_customer.json",
+      "sha256": "806ac91e558e3d933e526ecc0c286e417657f76a3c9b9073eef830a532eb4eb2"
+    },
+    {
+      "benchmark": "bfcl_v4",
+      "path": "memory_prereq_conversation/memory_finance.json",
+      "sha256": "3cef1f235667f479b8f45c7082247454b2129ee88fe4fbcdbc53fd2cdf495b75"
+    },
+    {
+      "benchmark": "bfcl_v4",
+      "path": "memory_prereq_conversation/memory_healthcare.json",
+      "sha256": "56e7bd7b2e7c01efe81f1e0be85149ea3886bb2d9cb59f90e9d9e27b91f4604d"
+    },
+    {
+      "benchmark": "bfcl_v4",
+      "path": "memory_prereq_conversation/memory_notetaker.json",
+      "sha256": "07f3239ef2e9e1421901f05d3c8192469fa129324e124a47bcb35ff9c7785c91"
+    },
+    {
+      "benchmark": "taubench",
+      "path": "tau2/domains/airline/tasks.json",
+      "sha256": "ccd8ba737b4cc371415af70151187788f728d6108d0916e73bb4317b40542052"
+    },
+    {
+      "benchmark": "taubench",
+      "path": "tau2/domains/airline/split_tasks.json",
+      "sha256": "b22ced4d9a9850ac9aea31c53bdcb6d6009058140bd9acc7db37c1d36222ba8b"
+    },
+    {
+      "benchmark": "taubench",
+      "path": "tau2/domains/retail/tasks.json",
+      "sha256": "8e03ebce7901bd6218e7a7dc3105faa9324091a68058f7fe61c65262868812e8"
+    },
+    {
+      "benchmark": "taubench",
+      "path": "tau2/domains/retail/split_tasks.json",
+      "sha256": "ed0580ec52575b63fbf76568af42490da6ee7783ecb4aa81af46961291358f20"
+    }
+  ],
+  "tau_test_records": 60,
+  "total_records": 4693
+}

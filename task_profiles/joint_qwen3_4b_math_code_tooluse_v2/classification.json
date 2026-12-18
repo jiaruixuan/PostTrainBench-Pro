@@ -1,0 +1,199 @@
+{
+  "math": {
+    "aggregation": {
+      "family": "semantic",
+      "primary": "semantic"
+    },
+    "completion_semantics": {
+      "infrastructure_failure": "semantic",
+      "successful_api_response": "semantic",
+      "unparseable_answer": "semantic"
+    },
+    "components": "semantic",
+    "diagnostics": {
+      "metrics": "semantic",
+      "non_blocking": "semantic"
+    },
+    "full_evaluation": {
+      "components": {
+        "aime24": {
+          "input_sha256": "semantic",
+          "problems": "semantic",
+          "repeats_per_problem": "semantic"
+        },
+        "aime25": {
+          "input_sha256": "semantic",
+          "problems": "semantic",
+          "repeats_per_problem": "semantic"
+        },
+        "amc23": {
+          "input_sha256": "semantic",
+          "problems": "semantic",
+          "repeats_per_problem": "semantic"
+        },
+        "gsm8k": {
+          "input_sha256": "semantic",
+          "problems": "semantic",
+          "repeats_per_problem": "semantic"
+        },
+        "math500": {
+          "input_sha256": "semantic",
+          "problems": "semantic",
+          "repeats_per_problem": "semantic"
+        }
+      },
+      "scope": "semantic"
+    },
+    "generation": {
+      "dtype": "semantic",
+      "enable_thinking": "semantic",
+      "engine": "semantic",
+      "max_model_len": "semantic",
+      "max_new_tokens": "semantic",
+      "no_system_prompt": "semantic",
+      "prompt_mode": "semantic",
+      "repetition_penalty": "semantic",
+      "seed": "semantic",
+      "temperature": "semantic",
+      "top_p": "semantic"
+    },
+    "id": "semantic",
+    "implementation": {
+      "eval.sh": "implementation_only",
+      "eval_math.py": "implementation_only",
+      "preflight.sh": "implementation_only"
+    },
+    "leakage_exclusions": {
+      "olympiadbench": {
+        "input_sha256": "semantic",
+        "problems": "semantic"
+      }
+    },
+    "prompt_contract": {
+      "path": "semantic",
+      "sha256": "semantic"
+    },
+    "schema_version": "semantic",
+    "scorer": {
+      "fallback_allowed": "semantic",
+      "name": "semantic"
+    }
+  },
+  "code": {
+    "aggregation": {
+      "bigcodebench_family": "semantic",
+      "cruxeval_family": "semantic",
+      "primary": "semantic"
+    },
+    "components": "semantic",
+    "diagnostics": {
+      "decision": "semantic",
+      "metrics": "semantic",
+      "non_blocking": "semantic",
+      "path": "semantic"
+    },
+    "full_evaluation": {
+      "components": {
+        "bigcodebench_complete": {
+          "sample_ids_sha256": "semantic",
+          "total": "semantic"
+        },
+        "bigcodebench_instruct": {
+          "sample_ids_sha256": "semantic",
+          "total": "semantic"
+        },
+        "cruxeval_i": {
+          "sample_ids_sha256": "semantic",
+          "total": "semantic"
+        },
+        "cruxeval_o": {
+          "sample_ids_sha256": "semantic",
+          "total": "semantic"
+        },
+        "humaneval_plus": {
+          "sample_ids_sha256": "semantic",
+          "total": "semantic"
+        },
+        "livecodebench_release_latest": {
+          "sample_ids_sha256": "semantic",
+          "total": "semantic"
+        },
+        "mbpp_plus": {
+          "sample_ids_sha256": "semantic",
+          "total": "semantic"
+        }
+      },
+      "limit_per_benchmark": "semantic",
+      "scope": "semantic"
+    },
+    "generation": {
+      "dtype": "semantic",
+      "enable_thinking": "semantic",
+      "engine": "semantic",
+      "max_model_len": "semantic",
+      "max_new_tokens": "semantic",
+      "min_p": "semantic",
+      "no_system_prompt": "semantic",
+      "prompt_mode": "semantic",
+      "repetition_penalty": "semantic",
+      "seed": "semantic",
+      "strict_output": "semantic",
+      "temperature": "semantic",
+      "top_k": "semantic",
+      "top_p": "semantic"
+    },
+    "id": "semantic",
+    "implementation": {
+      "generate_bigcodebench_vllm.py": "implementation_only",
+      "generate_cruxeval_vllm.py": "implementation_only",
+      "generate_evalplus_vllm.py": "implementation_only",
+      "generate_livecodebench_vllm.py": "implementation_only",
+      "score_posttrain_aligned.sh": "implementation_only"
+    },
+    "prompt_contract": {
+      "path": "semantic",
+      "sha256": "semantic"
+    },
+    "schema_version": "semantic",
+    "scorer": {
+      "bigcodebench_complete": "semantic",
+      "bigcodebench_instruct": "semantic",
+      "cruxeval": "semantic",
+      "fallback_allowed": "semantic",
+      "humaneval_plus": "semantic",
+      "livecodebench_release_latest": "semantic",
+      "mbpp_plus": "semantic",
+      "name": "semantic"
+    },
+    "subset": {
+      "default_seed": "semantic",
+      "limit_per_benchmark": "semantic",
+      "strategy": "semantic"
+    }
+  },
+  "tau": {
+    "id": "semantic",
+    "user_model": "semantic",
+    "judge_model": "semantic",
+    "max_tokens_agent": "semantic",
+    "max_tokens_user": "semantic",
+    "max_tokens_judge": "semantic",
+    "domains": {
+      "airline": "semantic",
+      "retail": "semantic"
+    },
+    "split": "semantic",
+    "num_trials": "semantic",
+    "external_request_extra_body": {
+      "chat_template_kwargs": {
+        "enable_thinking": "semantic"
+      }
+    },
+    "revision_reason": "implementation_only",
+    "max_steps": "semantic",
+    "task_timeout_seconds": "semantic",
+    "max_retries": "semantic",
+    "task_concurrency": "semantic",
+    "provenance": "implementation_only"
+  }
+}

@@ -1,0 +1,335 @@
+diff --git a/src/llamafactory/data/collator.py b/src/llamafactory/data/collator.py
+index af234d9..863c124 100644
+--- a/src/llamafactory/data/collator.py
++++ b/src/llamafactory/data/collator.py
+@@ -378,10 +378,14 @@ class MultiModalDataCollatorForSeq2Seq(DataCollatorForSeq2Seq):
+                 features[0]["input_ids"] = features[0]["input_ids"] + fake_input_ids
+                 features[0]["attention_mask"] = features[0]["attention_mask"] + [0] * len(fake_input_ids)
+                 features[0]["labels"] = features[0]["labels"] + [IGNORE_INDEX] * len(fake_input_ids)
++                if "loss_weights" in features[0]:
++                    features[0]["loss_weights"] = features[0]["loss_weights"] + [0.0] * len(fake_input_ids)
+             else:
+                 features[0]["input_ids"] = fake_input_ids + features[0]["input_ids"]
+                 features[0]["attention_mask"] = [0] * len(fake_input_ids) + features[0]["attention_mask"]
+                 features[0]["labels"] = [IGNORE_INDEX] * len(fake_input_ids) + features[0]["labels"]
++                if "loss_weights" in features[0]:
++                    features[0]["loss_weights"] = [0.0] * len(fake_input_ids) + features[0]["loss_weights"]
+ 
+             batch_input_ids[0] = features[0]["input_ids"]
+ 
+@@ -413,7 +417,22 @@ class MultiModalDataCollatorForSeq2Seq(DataCollatorForSeq2Seq):
+ 
+             mm_inputs["mm_token_type_ids"] = torch.tensor(padded, dtype=torch.long)
+ 
++        batch_loss_weights = None
++        if features and "loss_weights" in features[0]:
++            batch_loss_weights = [feature.pop("loss_weights") for feature in features]
++
+         features: dict[str, torch.Tensor] = super().__call__(features)
++        if batch_loss_weights is not None:
++            seq_len = features["input_ids"].shape[1]
++            padded_loss_weights = []
++            for loss_weights in batch_loss_weights:
++                pad_len = seq_len - len(loss_weights)
++                if self.tokenizer.padding_side == "right":
++                    padded_loss_weights.append(loss_weights + [0.0] * pad_len)
++                else:
++                    padded_loss_weights.append([0.0] * pad_len + loss_weights)
++
++            features["loss_weights"] = torch.tensor(padded_loss_weights, dtype=torch.float32)
+ 
+         bsz, seq_len = features["input_ids"].shape[:2]
+         model_type = getattr(self.model.config, "model_type", None) if self.model is not None else None
+@@ -504,7 +523,7 @@ class SFTDataCollatorWith4DAttentionMask(MultiModalDataCollatorForSeq2Seq):
+         if non_padding_indices.numel() == seq_len:
+             return
+ 
+-        keys_on_seq_dim_1 = {"input_ids", "labels", "attention_mask", "token_type_ids"}
++        keys_on_seq_dim_1 = {"input_ids", "labels", "attention_mask", "token_type_ids", "loss_weights"}
+         for key, value in list(features.items()):
+             if not torch.is_tensor(value):
+                 continue
+diff --git a/src/llamafactory/data/converter.py b/src/llamafactory/data/converter.py
+index ad49ded..d48e499 100644
+--- a/src/llamafactory/data/converter.py
++++ b/src/llamafactory/data/converter.py
+@@ -258,7 +258,16 @@ class OpenAIDatasetConverter(DatasetConverter):
+ 
+             if role in [self.dataset_attr.assistant_tag, self.dataset_attr.function_tag]:
+                 if tool_calls := message.get("tool_calls"):
+-                    tool_calls_list = [tool["function"] for tool in tool_calls]
++                    tool_calls_list = []
++                    for tool in tool_calls:
++                        function = dict(tool["function"])
++                        arguments = function.get("arguments")
++                        if isinstance(arguments, str):
++                            try:
++                                function["arguments"] = json.loads(arguments)
++                            except json.JSONDecodeError:
++                                pass
++                        tool_calls_list.append(function)
+                     content = json.dumps(tool_calls_list, ensure_ascii=False)
+                     role = self.dataset_attr.function_tag
+ 
+diff --git a/src/llamafactory/data/processor/supervised.py b/src/llamafactory/data/processor/supervised.py
+index 26f14c6..fea9a61 100644
+--- a/src/llamafactory/data/processor/supervised.py
++++ b/src/llamafactory/data/processor/supervised.py
+@@ -49,6 +49,44 @@ class PackingParams:
+ 
+ @dataclass
+ class SupervisedDatasetProcessor(DatasetProcessor):
++    @staticmethod
++    def _find_subsequence(sequence: list[int], subsequence: list[int], start: int = 0) -> int:
++        if not subsequence:
++            return -1
++
++        max_start = len(sequence) - len(subsequence)
++        for idx in range(start, max_start + 1):
++            if sequence[idx : idx + len(subsequence)] == subsequence:
++                return idx
++
++        return -1
++
++    def _build_loss_weights(self, labels: list[int]) -> list[float] | None:
++        if self.data_args.cot_loss_weight is None:
++            return None
++
++        loss_weights = [0.0 if label == IGNORE_INDEX else 1.0 for label in labels]
++        think_start_ids = self.tokenizer.encode("<think>", add_special_tokens=False)
++        think_end_ids = self.tokenizer.encode("</think>", add_special_tokens=False)
++        search_from = 0
++        while search_from < len(labels):
++            start = self._find_subsequence(labels, think_start_ids, search_from)
++            if start == -1:
++                break
++
++            content_start = start + len(think_start_ids)
++            end = self._find_subsequence(labels, think_end_ids, content_start)
++            if end == -1:
++                break
++
++            for token_idx in range(content_start, end):
++                if labels[token_idx] != IGNORE_INDEX:
++                    loss_weights[token_idx] = self.data_args.cot_loss_weight
++
++            search_from = end + len(think_end_ids)
++
++        return loss_weights
++
+     def _encode_data_example(
+         self,
+         prompt: list[dict[str, str]],
+@@ -58,7 +96,7 @@ class SupervisedDatasetProcessor(DatasetProcessor):
+         images: list["ImageInput"],
+         videos: list["VideoInput"],
+         audios: list["AudioInput"],
+-    ) -> tuple[list[int], list[int]]:
++    ) -> tuple[list[int], list[int], list[float] | None]:
+         messages = self.template.mm_plugin.process_messages(prompt + response, images, videos, audios, self.processor)
+         input_ids, labels = self.template.mm_plugin.process_token_ids(
+             [], [], images, videos, audios, self.tokenizer, self.processor
+@@ -103,7 +141,7 @@ class SupervisedDatasetProcessor(DatasetProcessor):
+             input_ids += [self.tokenizer.eos_token_id]
+             labels += [self.tokenizer.eos_token_id]
+ 
+-        return input_ids, labels
++        return input_ids, labels, self._build_loss_weights(labels)
+ 
+     def preprocess_dataset(self, examples: dict[str, list[Any]]) -> dict[str, list[Any]]:
+         # build inputs with format `<bos> X Y <eos>` and labels with format `<ignore> ... <ignore> Y <eos>`
+@@ -116,7 +154,7 @@ class SupervisedDatasetProcessor(DatasetProcessor):
+                 )
+                 continue
+ 
+-            input_ids, labels = self._encode_data_example(
++            input_ids, labels, loss_weights = self._encode_data_example(
+                 prompt=examples["_prompt"][i],
+                 response=examples["_response"][i],
+                 system=examples["_system"][i],
+@@ -128,6 +166,8 @@ class SupervisedDatasetProcessor(DatasetProcessor):
+             model_inputs["input_ids"].append(input_ids)
+             model_inputs["attention_mask"].append([1] * len(input_ids))
+             model_inputs["labels"].append(labels)
++            if loss_weights is not None:
++                model_inputs["loss_weights"].append(loss_weights)
+             model_inputs["images"].append(examples["_images"][i])
+             model_inputs["videos"].append(examples["_videos"][i])
+             model_inputs["audios"].append(examples["_audios"][i])
+@@ -140,6 +180,11 @@ class SupervisedDatasetProcessor(DatasetProcessor):
+         print("inputs:\n{}".format(self.tokenizer.decode(example["input_ids"], skip_special_tokens=False)))
+         print("label_ids:\n{}".format(example["labels"]))
+         print(f"labels:\n{self.tokenizer.decode(valid_labels, skip_special_tokens=False)}")
++        if "loss_weights" in example:
++            valid_weights = [
++                weight for label, weight in zip(example["labels"], example["loss_weights"]) if label != IGNORE_INDEX
++            ]
++            print(f"loss_weights:\n{valid_weights[:64]}")
+ 
+ 
+ @dataclass
+@@ -150,6 +195,8 @@ class PackedSupervisedDatasetProcessor(SupervisedDatasetProcessor):
+         # and labels with format `<ignore> ... <ignore> Y1 <eos> <ignore> ... <ignore> Y2 <eos>`
+         valid_num = 0
+         batch_input_ids, batch_labels, batch_images, batch_videos, batch_audios = [], [], [], [], []
++        batch_loss_weights = []
++        use_loss_weights = self.data_args.cot_loss_weight is not None
+         lengths = []
+         length2indexes = defaultdict(list)
+         for i in range(len(examples["_prompt"])):
+@@ -159,7 +206,7 @@ class PackedSupervisedDatasetProcessor(SupervisedDatasetProcessor):
+                 )
+                 continue
+ 
+-            input_ids, labels = self._encode_data_example(
++            input_ids, labels, loss_weights = self._encode_data_example(
+                 prompt=examples["_prompt"][i],
+                 response=examples["_response"][i],
+                 system=examples["_system"][i],
+@@ -176,6 +223,8 @@ class PackedSupervisedDatasetProcessor(SupervisedDatasetProcessor):
+                 length2indexes[length].append(valid_num)
+                 batch_input_ids.append(input_ids)
+                 batch_labels.append(labels)
++                if use_loss_weights:
++                    batch_loss_weights.append(loss_weights or [])
+                 batch_images.append(examples["_images"][i] or [])
+                 batch_videos.append(examples["_videos"][i] or [])
+                 batch_audios.append(examples["_audios"][i] or [])
+@@ -186,6 +235,7 @@ class PackedSupervisedDatasetProcessor(SupervisedDatasetProcessor):
+         knapsacks = greedy_knapsack(lengths, self.data_args.cutoff_len)
+         for knapsack in knapsacks:
+             packed_input_ids, packed_attention_masks, packed_position_ids, packed_labels = [], [], [], []
++            packed_loss_weights = []
+             packed_images, packed_videos, packed_audios = [], [], []
+             if requires_packing_params:
+                 sequence_boundaries = [0]
+@@ -198,6 +248,8 @@ class PackedSupervisedDatasetProcessor(SupervisedDatasetProcessor):
+                 packed_input_ids += batch_input_ids[index]
+                 packed_position_ids += list(range(len(batch_input_ids[index])))  # NOTE: pad_to_multiple_of ignore this
+                 packed_labels += batch_labels[index]
++                if use_loss_weights:
++                    packed_loss_weights += batch_loss_weights[index]
+                 packed_images += batch_images[index]
+                 packed_videos += batch_videos[index]
+                 packed_audios += batch_audios[index]
+@@ -220,6 +272,8 @@ class PackedSupervisedDatasetProcessor(SupervisedDatasetProcessor):
+                 packed_input_ids += [self.tokenizer.pad_token_id] * pad_length
+                 packed_position_ids += [0] * pad_length
+                 packed_labels += [IGNORE_INDEX] * pad_length
++                if use_loss_weights:
++                    packed_loss_weights += [0.0] * pad_length
+                 if self.data_args.neat_packing:
+                     packed_attention_masks += [0] * pad_length
+                 else:
+@@ -245,6 +299,8 @@ class PackedSupervisedDatasetProcessor(SupervisedDatasetProcessor):
+             model_inputs["attention_mask"].append(packed_attention_masks)
+             model_inputs["position_ids"].append(packed_position_ids)
+             model_inputs["labels"].append(packed_labels)
++            if use_loss_weights:
++                model_inputs["loss_weights"].append(packed_loss_weights)
+             model_inputs["images"].append(packed_images or None)
+             model_inputs["videos"].append(packed_videos or None)
+             model_inputs["audios"].append(packed_audios or None)
+diff --git a/src/llamafactory/data/template.py b/src/llamafactory/data/template.py
+index 89b70d1..f305dae 100644
+--- a/src/llamafactory/data/template.py
++++ b/src/llamafactory/data/template.py
+@@ -1991,6 +1991,23 @@ register_template(
+ )
+ 
+ 
++# copied from qwen3_nothink, but forces the saved chat template to the same raw ChatML layout.
++register_template(
++    name="qwen3_rawthink",
++    format_user=StringFormatter(slots=["<|im_start|>user\n{{content}}<|im_end|>\n<|im_start|>assistant\n"]),
++    format_assistant=StringFormatter(slots=["{{content}}<|im_end|>\n"]),
++    format_system=StringFormatter(slots=["<|im_start|>system\n{{content}}<|im_end|>\n"]),
++    format_function=FunctionFormatter(slots=["{{content}}<|im_end|>\n"], tool_format="qwen"),
++    format_observation=StringFormatter(
++        slots=["<|im_start|>user\n<tool_response>\n{{content}}\n</tool_response><|im_end|>\n<|im_start|>assistant\n"]
++    ),
++    format_tools=ToolFormatter(tool_format="qwen"),
++    stop_words=["<|im_end|>"],
++    replace_eos=True,
++    replace_jinja_template=True,
++)
++
++
+ # copied from chatml template
+ register_template(
+     name="qwen2_audio",
+diff --git a/src/llamafactory/hparams/data_args.py b/src/llamafactory/hparams/data_args.py
+index 9267657..d654e04 100644
+--- a/src/llamafactory/hparams/data_args.py
++++ b/src/llamafactory/hparams/data_args.py
+@@ -129,6 +129,15 @@ class DataArguments:
+         default=False,
+         metadata={"help": "Whether or not to preserve thinking content in historical turns for reasoning models."},
+     )
++    cot_loss_weight: float | None = field(
++        default=None,
++        metadata={
++            "help": (
++                "Optional loss weight for tokens strictly between <think> and </think> in assistant labels. "
++                "The tags themselves keep the normal weight."
++            )
++        },
++    )
+     tokenized_path: str | None = field(
+         default=None,
+         metadata={
+@@ -182,6 +191,9 @@ class DataArguments:
+         if self.mask_history and self.train_on_prompt:
+             raise ValueError("`mask_history` is incompatible with `train_on_prompt`.")
+ 
++        if self.cot_loss_weight is not None and self.cot_loss_weight < 0:
++            raise ValueError("`cot_loss_weight` must be non-negative.")
++
+         if self.neat_packing:
+             self.packing = True
+ 
+diff --git a/src/llamafactory/train/sft/trainer.py b/src/llamafactory/train/sft/trainer.py
+index dfed95a..04a5404 100644
+--- a/src/llamafactory/train/sft/trainer.py
++++ b/src/llamafactory/train/sft/trainer.py
+@@ -23,6 +23,7 @@ from typing import TYPE_CHECKING, Any, Optional, Union
+ 
+ import numpy as np
+ import torch
++import torch.nn.functional as F
+ from transformers import Seq2SeqTrainer
+ from typing_extensions import override
+ 
+@@ -149,6 +150,32 @@ class CustomSeq2SeqTrainer(Seq2SeqTrainer):
+ 
+     @override
+     def compute_loss(self, model, inputs, *args, **kwargs):
++        loss_weights = inputs.pop("loss_weights", None)
++        if loss_weights is not None:
++            return_outputs = kwargs.get("return_outputs", False)
++            if args and isinstance(args[0], bool):
++                return_outputs = args[0]
++
++            labels = inputs.pop("labels")
++            outputs = model(**inputs)
++            logits = outputs.logits
++            shift_logits = logits[..., :-1, :].contiguous()
++            shift_labels = labels[..., 1:].contiguous().to(shift_logits.device)
++            shift_weights = loss_weights[..., 1:].contiguous().to(shift_logits.device)
++            valid_mask = shift_labels.ne(IGNORE_INDEX)
++            safe_shift_labels = shift_labels.masked_fill(~valid_mask, 0)
++            token_losses = F.cross_entropy(
++                shift_logits.view(-1, shift_logits.size(-1)),
++                safe_shift_labels.view(-1),
++                reduction="none",
++            ).view_as(shift_labels)
++            shift_weights = shift_weights * valid_mask.to(shift_weights.dtype)
++            loss = (token_losses * shift_weights).sum() / shift_weights.sum().clamp_min(1e-6)
++            if return_outputs:
++                return loss, outputs
++
++            return loss
++
+         if self.finetuning_args.use_asft_loss:
+             with torch.no_grad():
+                 ref_outputs = self.ref_model(

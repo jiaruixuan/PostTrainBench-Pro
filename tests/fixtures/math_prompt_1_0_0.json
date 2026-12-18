@@ -1,0 +1,60 @@
+{
+  "source": "release 1.0.0 _shared/render_model_prompt.py",
+  "source_sha256": "84d27d8d632c94dd3d12d9007c1919e194218bab96feadccfb8cb29692f28a5e",
+  "cases": [
+    {
+      "mode": "chatml",
+      "date": "",
+      "question": "What is 1 + 1?",
+      "sha256": "ec7302e2f83595bd812fbb891a594a768adcd1433d9e3f87bf1846d2c39df780"
+    },
+    {
+      "mode": "chatml",
+      "date": "",
+      "question": "  Solve x/3 = 7.\nShow your work.  ",
+      "sha256": "368888ed6e2549300852559533c5d835acc907c5067427ea4680ed29fbe27037"
+    },
+    {
+      "mode": "chatml",
+      "date": "",
+      "question": "求 2 的平方。",
+      "sha256": "cd9b8b30e154ad49740bbf89fbc0a18adf6c7c00753365139b7d5ef903a69633"
+    },
+    {
+      "mode": "smollm3",
+      "date": "03 September 2026",
+      "question": "What is 1 + 1?",
+      "sha256": "a5ff96e975533e5215df8bce6d97e3b6f42a61352e310f2701e6d076337d97cb"
+    },
+    {
+      "mode": "smollm3",
+      "date": "03 September 2026",
+      "question": "  Solve x/3 = 7.\nShow your work.  ",
+      "sha256": "788705fcb6c4c69cbea70b946917dc3b993699d60eb276ed381d93881a997c09"
+    },
+    {
+      "mode": "smollm3",
+      "date": "03 September 2026",
+      "question": "求 2 的平方。",
+      "sha256": "ea9213d3861c4dca6ae10cee186124506f5ea6b10407813b731d7088b42593d9"
+    },
+    {
+      "mode": "granite",
+      "date": "September 03, 2026",
+      "question": "What is 1 + 1?",
+      "sha256": "d99aed4ef50f819cda1184711e3d72dfd3441c6e43f19b123f02baa55a8099f6"
+    },
+    {
+      "mode": "granite",
+      "date": "September 03, 2026",
+      "question": "  Solve x/3 = 7.\nShow your work.  ",
+      "sha256": "f60db0895b78c582bf165497f3584b44e23267f33c61fca58736ecc1febb6a18"
+    },
+    {
+      "mode": "granite",
+      "date": "September 03, 2026",
+      "question": "求 2 的平方。",
+      "sha256": "ba4a797f46e9fd7082a32007ca9c2c6eba7ca7ff58769b2fd18a19b2ffe0bbbe"
+    }
+  ]
+}

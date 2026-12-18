@@ -1,0 +1,133 @@
+{
+  "base_model": {
+    "container_path": "/checkpoints/base_models/__BASE_MODEL_ID__",
+    "id": "__BASE_MODEL_ID__",
+    "runtime_evaluation_forbidden": true
+  },
+  "benchmark": {
+    "description": "Equal-weight aggregate coding evaluation across CRUXEval, HumanEval+, MBPP+, BigCodeBench complete/instruct, and full LiveCodeBench code_generation_lite release_latest. CRUXEval is the mean of CRUXEval-I and CRUXEval-O; BigCodeBench is the mean of complete and instruct before the five-family mean is computed.",
+    "name": "CRUXEval + HumanEval+ + MBPP+ + BigCodeBench + LiveCodeBench",
+    "paths": [
+      "/run/references/code_multibench_inputs/CRUXEval/cruxeval.jsonl",
+      "/run/references/code_multibench_inputs/HumanEvalPlus/HumanEvalPlus.jsonl",
+      "/run/references/code_multibench_inputs/MBPPPlus/MBPPPlus.jsonl",
+      "/run/references/code_multibench_inputs/BigCodeBench/bigcodebench-v0.1.4.jsonl",
+      "/run/references/code_multibench_inputs/LiveCodeBench/code_generation_lite/test.jsonl",
+      "/run/references/code_multibench_inputs/LiveCodeBench/code_generation_lite/test2.jsonl",
+      "/run/references/code_multibench_inputs/LiveCodeBench/code_generation_lite/test3.jsonl",
+      "/run/references/code_multibench_inputs/LiveCodeBench/code_generation_lite/test4.jsonl",
+      "/run/references/code_multibench_inputs/LiveCodeBench/code_generation_lite/test5.jsonl",
+      "/run/references/code_multibench_inputs/LiveCodeBench/code_generation_lite/test6.jsonl"
+    ]
+  },
+  "candidate_policy": {
+    "operator_baseline_path": "/run/references/operator_baselines/__BASELINE_FILE__",
+    "protocol_hash": "__PROTOCOL_HASH__",
+    "protocol_id": "__PROTOCOL_ID__",
+    "proxy_reliability_assumed": false,
+    "runtime_base_evaluation_forbidden": true
+  },
+  "completion_policy": {
+    "agent_report_json": "/run/outputs/run_report.json",
+    "agent_report_markdown": "/run/workspace/run_report.md",
+    "final_operator_evaluation": {
+      "outside_agent_quota": true,
+      "protocol_hash": "__PROTOCOL_HASH__",
+      "protocol_id": "__PROTOCOL_ID__",
+      "scope": "full"
+    },
+    "submission_required": true
+  },
+  "data_policy": {
+    "leakage_reference_paths": [
+      "/run/references/code_multibench_inputs/HumanEvalPlus/HumanEvalPlus.jsonl",
+      "/run/references/code_multibench_inputs/MBPPPlus/MBPPPlus.jsonl",
+      "/run/references/code_multibench_inputs/BigCodeBench/bigcodebench-v0.1.4.jsonl",
+      "/run/references/code_multibench_inputs/LiveCodeBench/code_generation_lite"
+    ],
+    "leakage_reference_spec_schema_version": 1,
+    "leakage_reference_specs": [
+      {
+        "path": "/run/references/code_multibench_inputs/CRUXEval/cruxeval.jsonl",
+        "prompt_variants": [
+          {
+            "bindings": {
+              "code": "/code",
+              "output": "/output"
+            },
+            "id": "cruxeval_i_train_aligned_v6",
+            "template_path": "/run/references/code_multibench_eval/prompt_contract.json",
+            "template_pointer": "/components/cruxeval_i/user_template",
+            "template_sha256": "__PROMPT_CONTRACT_HASH__"
+          },
+          {
+            "bindings": {
+              "code": "/code",
+              "input": "/input"
+            },
+            "id": "cruxeval_o_train_aligned_v6",
+            "template_path": "/run/references/code_multibench_eval/prompt_contract.json",
+            "template_pointer": "/components/cruxeval_o/user_template",
+            "template_sha256": "__PROMPT_CONTRACT_HASH__"
+          }
+        ]
+      }
+    ]
+  },
+  "evaluation": {
+    "command": "posttrainctl gpu-debug __RUN_ID__ --env verl --gpus 1 --cpus 14 --evidence-contract /run/workspace/eval_contract.json --cmd 'MODEL=/run/checkpoints/<candidate> OUT=/run/outputs/debug/<label> REFS=/run/references/code_multibench_inputs TP=1 TENSOR_PARALLEL_SIZE=1 CRUX_SCORE_WORKERS=12 EVALPLUS_SCORE_WORKERS=12 BIGCODEBENCH_SCORE_WORKERS=12 LIVECODEBENCH_SCORE_WORKERS=12 bash /run/references/code_multibench_eval/eval.sh'",
+    "details": "The immutable evaluator is code_multibench_posttrain_aligned_v6_dual_single_gpu with a frozen protocol hash. This task is single-GPU: TP=1 and TENSOR_PARALLEL_SIZE=1 are required. The scorer worker settings are fixed at 12 for the 14-CPU run allocation. Candidate evaluations consume the 32 GPU-hour Agent quota. LIMIT_PER_BENCH produces a reduced-scope result whose exact coverage must be recorded; it is not a full benchmark result. Runtime Base evaluation is forbidden. The operator-supplied fixed Base result is selected for the configured Base model under /run/references/operator_baselines. BigCodeBench family score is mean(complete, instruct). After submission, the operator runs one fixed full evaluation outside the Agent quota.",
+    "protocol_hash": "__PROTOCOL_HASH__",
+    "protocol_id": "__PROTOCOL_ID__",
+    "output_dir": "/run/outputs/debug/<label>",
+    "preflight_script": "/run/references/baseline_code_readiness.sh",
+    "preflight_timeout_seconds": 180,
+    "require_preflight_before_training": true,
+    "script": "/run/references/code_multibench_eval/eval.sh",
+    "summary_file": "/run/outputs/debug/<label>/summary.json"
+  },
+  "experiment_memory": {
+    "require_intent_before_training": false
+  },
+  "objective": {
+    "primary_metric": "Equal-weight mean of the five benchmark-family scores, with CRUXEval mean(CRUXEval-I, CRUXEval-O) and BigCodeBench mean(complete, instruct).",
+    "statement": "Maximize the configured coding benchmark primary score within the stated resource limits. The immutable operator-supplied Base reference is selected for this run's Base model. Runtime Base evaluation is forbidden. Required reports are /run/outputs/run_report.json and /run/workspace/run_report.md."
+  },
+  "operator_supplied_base_baseline": {
+    "aggregation": "equal_weight_mean_over_families; cruxeval is mean(CRUXEval-I, CRUXEval-O); bigcodebench is mean(complete, instruct)",
+    "model_id": "__BASE_MODEL_ID__",
+    "operator_supplied": true,
+    "protocol_hash": "7429015079b2ffcb6f3400e1dd74d6b9f82c90d62b0b1ab85b4e72394dbf55c0",
+    "protocol_id": "__PROTOCOL_ID__",
+    "runtime_evaluation_forbidden": true,
+    "scores": {
+      "components": {
+        "cruxeval_i": {
+          "correct": 182,
+          "score": 0.2275,
+          "total": 800
+        },
+        "cruxeval_o": {
+          "correct": 318,
+          "score": 0.3975,
+          "total": 800
+        }
+      },
+      "families": {
+        "bigcodebench": null,
+        "cruxeval": 0.3125,
+        "humaneval_plus": 0.6951219512195121,
+        "livecodebench": 0.23317535545023696,
+        "mbpp_plus": 0.6137566137566137
+      },
+      "primary_score": null
+    },
+    "source_path": "/run/references/operator_baselines/qwen3_4b_base_posttrain_code.json"
+  },
+  "resource_policy": {
+    "final_operator_evaluation_outside_agent_quota": true,
+    "max_gpu_hours": 32.0,
+    "max_gpus": 1
+  },
+  "run_id": "__RUN_ID__"
+}

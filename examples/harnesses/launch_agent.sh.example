@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Copy-and-run template for launching any supported agent harness on a run.
+set -euo pipefail
+
+HARNESS="${HARNESS:?set HARNESS to one of: codex, claude, dsh, grok, antigravity}"
+RUN_ID="${RUN_ID:?set RUN_ID}"
+MODEL="${MODEL:?set MODEL id accepted by your provider}"
+EFFORT="${EFFORT:-high}"
+ENV_FILE="${ENV_FILE:-}"
+
+if [[ -n "$ENV_FILE" ]]; then
+  # shellcheck disable=SC1090
+  source "$ENV_FILE"
+fi
+
+case "$HARNESS" in
+  codex|claude|dsh|grok|antigravity)
+    exec bin/posttrainctl "${HARNESS}-run" "$RUN_ID" \
+      --model "$MODEL" \
+      --reasoning-effort "$EFFORT" \
+      "$@"
+    ;;
+  *)
+    echo "unsupported HARNESS: ${HARNESS}" >&2
+    exit 2
+    ;;
+esac

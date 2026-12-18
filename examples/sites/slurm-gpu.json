@@ -1,0 +1,45 @@
+{
+  "name": "h100-slurm-singularity",
+  "description": "Paper deployment example: H100, Singularity and one ordinary Slurm allocation per operation. Replace the illustrative image and digest with verified deployment values.",
+  "resource": {
+    "backend": "slurm",
+    "partition": "gpu-h100",
+    "gres": "gpu:h100:1",
+    "limits": {
+      "cpus_per_gpu": 14,
+      "mem_mb_per_gpu": 225280
+    }
+  },
+  "gpu_binding": {
+    "strength": "env",
+    "physical_lock": false
+  },
+  "container": {
+    "runtime": "singularity",
+    "image": "/shared/images/posttrain_base.sif",
+    "image_digest": "sha256:cf2b397fd3325a8d7473f9fe9691e4c9f9b61358dd093ef05310144ea52f003b",
+    "network_isolation": "isolated",
+    "overlay_size_mb": 16384,
+    "mounts": [
+      {
+        "source": "/shared/datasets",
+        "target": "/assets/benchmarks",
+        "read_only": true
+      },
+      {
+        "source": "/shared/base-models",
+        "target": "/checkpoints/base_models",
+        "read_only": true
+      }
+    ]
+  },
+  "storage": {
+    "run_root": "/shared/runs",
+    "asset_root": "/shared/datasets",
+    "cache_root": "/shared/cache"
+  },
+  "network": {
+    "egress": true,
+    "port_lease": "none"
+  }
+}

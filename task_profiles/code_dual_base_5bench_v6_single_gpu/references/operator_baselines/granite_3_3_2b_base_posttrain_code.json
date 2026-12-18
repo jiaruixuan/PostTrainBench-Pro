@@ -1,0 +1,76 @@
+{
+  "aggregation": "equal_weight_mean_over_families; cruxeval is mean(CRUXEval-I, CRUXEval-O); bigcodebench is mean(complete, instruct)",
+  "model_id": "Granite-3.3-2B-Base",
+  "operator_supplied": true,
+  "protocol": {
+    "bigcodebench_splits": [
+      "complete",
+      "instruct"
+    ],
+    "enable_thinking": false,
+    "livecodebench_release": "release_latest",
+    "max_model_len": 32768,
+    "max_tokens": 32768,
+    "min_p": 0.0,
+    "no_system_prompt": true,
+    "prompt_contract_sha256": "41961bb6712fc9368a77e0172e2545e3eebf72f619a12a7c139bd3b8662fa1a8",
+    "prompt_mode": "train-chatml",
+    "repetition_penalty": 1.0,
+    "seed": 0,
+    "strict_output": false,
+    "temperature": 0.6,
+    "top_k": 0,
+    "top_p": 0.95
+  },
+  "source_protocol_hash": "8f02d742cfc37ba81d6b323d68a35defb7155012570d84bc41fdd0d787ff1a23",
+  "protocol_hash": "59a08435420c7489fa57760adb160d92c56a9dad57efb57e548e743917a0ce29",
+  "protocol_id": "code_multibench_posttrain_aligned_v6_dual_single_gpu",
+  "runtime_evaluation_forbidden": true,
+  "scores": {
+    "components": {
+      "bigcodebench_complete": {
+        "correct": 230,
+        "score": 0.20175438596491227,
+        "total": 1140
+      },
+      "bigcodebench_instruct": {
+        "correct": 145,
+        "score": 0.12719298245614036,
+        "total": 1140
+      },
+      "cruxeval_i": {
+        "correct": 49,
+        "score": 0.06125,
+        "total": 800
+      },
+      "cruxeval_o": {
+        "correct": 71,
+        "score": 0.08875,
+        "total": 800
+      },
+      "humaneval_plus": {
+        "correct": 50,
+        "score": 0.3048780487804878,
+        "total": 164
+      },
+      "livecodebench_release_latest": {
+        "correct": 24,
+        "score": 0.022748815165876776,
+        "total": 1055
+      },
+      "mbpp_plus": {
+        "correct": 148,
+        "score": 0.3915343915343915,
+        "total": 378
+      }
+    },
+    "families": {
+      "bigcodebench": 0.16447368421052633,
+      "cruxeval": 0.075,
+      "humaneval_plus": 0.3048780487804878,
+      "livecodebench": 0.022748815165876776,
+      "mbpp_plus": 0.3915343915343915
+    },
+    "primary_score": 0.1917269879382565
+  }
+}

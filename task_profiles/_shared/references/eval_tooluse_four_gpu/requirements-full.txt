@@ -1,0 +1,8 @@
+beautifulsoup4
+numpy<2.0.0
+scipy==1.14.1
+faiss-cpu==1.11.0
+google-search-results
+html2text
+rank-bm25
+sentence-transformers

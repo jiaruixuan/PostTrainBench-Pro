@@ -1,0 +1,4 @@
+interface:
+  display_name: "Evaluation Readiness Preflight"
+  short_description: "Verify selection evaluators before training"
+  default_prompt: "Use $evaluation-readiness-preflight to verify the configured selection evaluator before spending GPU time on training."

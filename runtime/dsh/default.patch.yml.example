@@ -1,0 +1,12 @@
+# Copy to runtime/dsh/default.patch.yml (gitignored) and replace placeholders
+# with your provider, model id, and reasoning effort, or set PT_DSH_PATCH.
+- id: agent-default-model
+  config:
+    provider: <provider-name>
+    model: <model-id>
+
+- id: llm-deepseek
+  config:
+    apiKeyEnv: DEEPSEEK_API_KEY
+    reasoningEffort: <reasoning-effort>
+    streamIdleTimeoutMs: 900000

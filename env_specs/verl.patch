@@ -1,0 +1,736 @@
+diff --git a/verl/trainer/ppo/ray_trainer.py b/verl/trainer/ppo/ray_trainer.py
+index ee1cef6d..ed2db59f 100644
+--- a/verl/trainer/ppo/ray_trainer.py
++++ b/verl/trainer/ppo/ray_trainer.py
+@@ -28,6 +28,7 @@ from typing import Any, Optional
+ import numpy as np
+ import torch
+ from omegaconf import OmegaConf, open_dict
++from tensordict import TensorDict
+ from torch.utils.data import Dataset, Sampler
+ from torchdata.stateful_dataloader import StatefulDataLoader
+ from tqdm import tqdm
+@@ -132,6 +133,242 @@ def compute_response_mask(data: DataProto):
+     return attention_mask[:, -response_length:]
+ 
+ 
++def _slice_prompt_response_tensor(
++    tensor: torch.Tensor, prompt_length: int, response_length: int, loss_response_length: int
++) -> torch.Tensor:
++    """Slice a tensor whose last dim is prompt + response to prompt + loss response."""
++    return torch.cat(
++        [
++            tensor[..., :prompt_length],
++            tensor[..., prompt_length : prompt_length + loss_response_length],
++        ],
++        dim=-1,
++    )
++
++
++def truncate_batch_for_loss(
++    data: DataProto, reward_tensor: torch.Tensor, loss_max_response_length: Optional[int]
++) -> tuple[DataProto, torch.Tensor, dict[str, float]]:
++    """Keep full rollout rewards, but cap response tokens used by PPO loss.
++
++    The reward managers place outcome rewards on the last valid rollout response token.
++    If the rollout response is longer than the loss cap, that token would be sliced away.
++    We therefore preserve the sequence-level reward sum and move it to the last valid
++    token in the truncated response.
++    """
++    if loss_max_response_length is None:
++        return data, reward_tensor, {}
++
++    loss_max_response_length = int(loss_max_response_length)
++    if loss_max_response_length <= 0:
++        return data, reward_tensor, {}
++
++    response_length = data.batch["responses"].size(1)
++    if response_length <= loss_max_response_length:
++        return data, reward_tensor, {}
++
++    prompt_length = data.batch["prompts"].size(1)
++    loss_response_length = int(loss_max_response_length)
++    full_attention_mask = data.batch["attention_mask"]
++    full_response_mask = full_attention_mask[:, -response_length:]
++    loss_response_mask = full_response_mask[:, :loss_response_length]
++
++    # New TensorDict shell shares untouched tensors but replacing keys below does
++    # not mutate the full rollout batch, which may still be used for dumping.
++    train_data = DataProto(
++        batch=TensorDict({key: value for key, value in data.batch.items()}, batch_size=data.batch.batch_size),
++        non_tensor_batch={
++            key: value.copy() if isinstance(value, np.ndarray) else value
++            for key, value in data.non_tensor_batch.items()
++        },
++        meta_info=dict(data.meta_info),
++    )
++
++    train_data.batch["responses"] = data.batch["responses"][:, :loss_response_length]
++    train_data.batch["attention_mask"] = torch.cat(
++        [full_attention_mask[:, :prompt_length], loss_response_mask],
++        dim=-1,
++    )
++    train_data.batch["response_mask"] = loss_response_mask
++
++    total_sequence_length = prompt_length + response_length
++    for key in ("input_ids", "position_ids", "loss_mask"):
++        if key in train_data.batch and train_data.batch[key].shape[-1] == total_sequence_length:
++            train_data.batch[key] = _slice_prompt_response_tensor(
++                data.batch[key], prompt_length, response_length, loss_response_length
++            )
++
++    for key in (
++        "rollout_log_probs",
++        "old_log_probs",
++        "ref_log_prob",
++        "values",
++        "token_level_scores",
++        "token_level_rewards",
++        "advantages",
++        "returns",
++    ):
++        if key in train_data.batch and train_data.batch[key].shape[-1] == response_length:
++            train_data.batch[key] = data.batch[key][:, :loss_response_length]
++
++    sequence_rewards = reward_tensor.sum(dim=-1)
++    loss_valid_lengths = loss_response_mask.sum(dim=-1).long()
++    truncated_reward_tensor = reward_tensor.new_zeros((reward_tensor.shape[0], loss_response_length))
++    valid_rows = loss_valid_lengths > 0
++    if valid_rows.any():
++        row_indices = torch.nonzero(valid_rows, as_tuple=False).squeeze(-1)
++        reward_indices = loss_valid_lengths[row_indices] - 1
++        truncated_reward_tensor[row_indices, reward_indices] = sequence_rewards[row_indices]
++
++    full_valid_lengths = full_response_mask.sum(dim=-1).float()
++    loss_valid_lengths_float = loss_valid_lengths.float()
++    metrics = {
++        "training_truncation/loss_max_response_length": float(loss_response_length),
++        "training_truncation/full_max_response_length": float(response_length),
++        "training_truncation/full_response_len_mean": full_valid_lengths.mean().detach().item(),
++        "training_truncation/full_response_len_max": full_valid_lengths.max().detach().item(),
++        "training_truncation/full_response_truncated_ratio": (full_valid_lengths >= response_length)
++        .float()
++        .mean()
++        .detach()
++        .item(),
++        "training_truncation/loss_response_len_mean": loss_valid_lengths_float.mean().detach().item(),
++        "training_truncation/loss_response_len_max": loss_valid_lengths_float.max().detach().item(),
++        "training_truncation/response_truncated_ratio": (full_valid_lengths > loss_response_length)
++        .float()
++        .mean()
++        .detach()
++        .item(),
++    }
++    return train_data, truncated_reward_tensor, metrics
++
++
++def _as_numpy_array(values) -> np.ndarray:
++    if isinstance(values, np.ndarray):
++        return values
++    if torch.is_tensor(values):
++        return values.detach().cpu().numpy()
++    return np.asarray(values)
++
++
++def _select_reward_extra_infos(reward_extra_infos_dict: dict[str, Any], indices: list[int] | np.ndarray):
++    if torch.is_tensor(indices):
++        indices = indices.detach().cpu().numpy()
++    else:
++        indices = np.asarray(indices)
++    selected = {}
++    for key, values in reward_extra_infos_dict.items():
++        selected[key] = _as_numpy_array(values)[indices]
++    return selected
++
++
++def _concat_reward_extra_infos(reward_extra_infos_list: list[dict[str, Any]]) -> dict[str, np.ndarray]:
++    if not reward_extra_infos_list:
++        return {}
++
++    keys = reward_extra_infos_list[0].keys()
++    concatenated = {}
++    for key in keys:
++        concatenated[key] = np.concatenate([_as_numpy_array(infos[key]) for infos in reward_extra_infos_list], axis=0)
++    return concatenated
++
++
++def _get_filter_metric_values(
++    metric: str, reward_tensor: torch.Tensor, reward_extra_infos_dict: dict[str, Any]
++) -> np.ndarray:
++    if metric in reward_extra_infos_dict:
++        return _as_numpy_array(reward_extra_infos_dict[metric])
++
++    if metric in {"score", "reward", "seq_reward", "seq_final_reward"}:
++        return reward_tensor.sum(dim=-1).detach().cpu().numpy()
++
++    raise KeyError(
++        f"algorithm.filter_groups.metric={metric!r} is not available. "
++        f"Reward extra keys: {sorted(reward_extra_infos_dict.keys())}"
++    )
++
++
++def filter_groups_by_metric(
++    batch: DataProto,
++    reward_tensor: torch.Tensor,
++    reward_extra_infos_dict: dict[str, Any],
++    rollout_n: int,
++    metric: str,
++) -> tuple[DataProto, torch.Tensor, dict[str, np.ndarray], dict[str, float]]:
++    """Keep prompt groups whose sampled metric is not all identical.
++
++    DAPO dynamic sampling discards groups where all rollout responses have the
++    same outcome, because those groups have zero within-group training signal
++    for GRPO-style advantage normalization.
++    """
++    if "uid" not in batch.non_tensor_batch:
++        raise KeyError("DAPO filter_groups requires batch.non_tensor_batch['uid']")
++
++    uids = _as_numpy_array(batch.non_tensor_batch["uid"])
++    metric_values = _get_filter_metric_values(metric, reward_tensor, reward_extra_infos_dict)
++    if len(metric_values) != len(batch):
++        raise ValueError(f"Filter metric length {len(metric_values)} does not match batch length {len(batch)}")
++
++    selected_indices: list[int] = []
++    total_groups = 0
++    kept_groups = 0
++    rejected_groups = 0
++    malformed_groups = 0
++    seen_uids = set()
++
++    for uid in uids:
++        if uid in seen_uids:
++            continue
++        seen_uids.add(uid)
++        group_indices = np.nonzero(uids == uid)[0]
++        total_groups += 1
++        if len(group_indices) != rollout_n:
++            malformed_groups += 1
++            continue
++
++        group_values = metric_values[group_indices]
++        if np.all(group_values == group_values[0]):
++            rejected_groups += 1
++            continue
++
++        selected_indices.extend(group_indices.tolist())
++        kept_groups += 1
++
++    selected_batch = batch[selected_indices] if selected_indices else batch[:0]
++    selected_batch.meta_info = {}
++    selected_reward_tensor = reward_tensor[selected_indices] if selected_indices else reward_tensor[:0]
++    selected_reward_extra_infos = _select_reward_extra_infos(reward_extra_infos_dict, selected_indices)
++
++    metrics = {
++        "filter_groups/candidate_prompt_groups": float(total_groups),
++        "filter_groups/kept_prompt_groups": float(kept_groups),
++        "filter_groups/rejected_prompt_groups": float(rejected_groups),
++        "filter_groups/malformed_prompt_groups": float(malformed_groups),
++        "filter_groups/reject_ratio": float(rejected_groups / total_groups) if total_groups else 0.0,
++    }
++    return selected_batch, selected_reward_tensor, selected_reward_extra_infos, metrics
++
++
++def trim_to_prompt_groups(
++    batch: DataProto,
++    reward_tensor: torch.Tensor,
++    reward_extra_infos_dict: dict[str, Any],
++    train_prompt_batch_size: int,
++    rollout_n: int,
++) -> tuple[DataProto, torch.Tensor, dict[str, np.ndarray]]:
++    traj_batch_size = train_prompt_batch_size * rollout_n
++    if len(batch) < traj_batch_size:
++        raise ValueError(
++            f"Not enough filtered trajectories: got {len(batch)}, need {traj_batch_size} "
++            f"({train_prompt_batch_size} prompt groups * rollout.n={rollout_n})"
++        )
++
++    indices = np.arange(traj_batch_size)
++    trimmed_batch = batch[indices]
++    trimmed_batch.meta_info = {}
++    return trimmed_batch, reward_tensor[indices], _select_reward_extra_infos(reward_extra_infos_dict, indices)
++
++
+ def compute_advantage(
+     data: DataProto,
+     adv_estimator: AdvantageEstimator,
+@@ -1126,6 +1363,7 @@ class RayPPOTrainer:
+             seqlen_list=global_seqlen_lst.tolist(), partitions=global_partition_lst, prefix=logging_prefix
+         )
+         metrics.update(global_balance_stats)
++        return global_idx
+ 
+     def _compute_values(self, batch: DataProto) -> DataProto:
+         batch_td = batch.to_tensordict()
+@@ -1313,6 +1551,13 @@ class RayPPOTrainer:
+ 
+         # add tqdm
+         progress_bar = tqdm(total=self.total_training_steps, initial=self.global_steps, desc="Training Progress")
++        total_data_batches = len(self.train_dataloader) * self.config.trainer.total_epochs
++        data_batches_consumed = current_epoch * len(self.train_dataloader)
++        data_progress_bar = tqdm(
++            total=total_data_batches,
++            initial=data_batches_consumed,
++            desc="Data Batch Progress",
++        )
+ 
+         # we start from step 1
+         self.global_steps += 1
+@@ -1328,7 +1573,15 @@ class RayPPOTrainer:
+         next_step_profile = False
+ 
+         for epoch in range(current_epoch, self.config.trainer.total_epochs):
+-            for batch_dict in self.train_dataloader:
++            train_data_iter = iter(self.train_dataloader)
++            while True:
++                try:
++                    batch_dict = next(train_data_iter)
++                    data_batches_consumed += 1
++                    data_progress_bar.update(1)
++                except StopIteration:
++                    break
++
+                 if hasattr(self.actor_rollout_wg, "async_calls_finalize_fn_exec"):
+                     self.actor_rollout_wg.async_calls_finalize_fn_exec(blocking=False)
+                 metrics = {}
+@@ -1340,97 +1593,274 @@ class RayPPOTrainer:
+                         if self.config.global_profiler.profile_continuous_steps
+                         else curr_step_profile
+                     )
+-                batch: DataProto = DataProto.from_single_dict(batch_dict)
+-                batch.meta_info["temperature"] = self.config.actor_rollout_ref.rollout.temperature
+-
+-                # add uid to batch
+-                batch.non_tensor_batch["uid"] = np.array(
+-                    [str(uuid.uuid4()) for _ in range(len(batch.batch))], dtype=object
+-                )
+-
+-                gen_batch = self._get_gen_batch(batch)
+-
+-                # pass global_steps to trace
+-                gen_batch.meta_info["global_steps"] = self.global_steps
+                 rollout_n = self.config.actor_rollout_ref.rollout.n
+-                gen_batch_output = gen_batch.repeat(repeat_times=rollout_n, interleave=True)
+-
+-                if self.config.algorithm.adv_estimator == AdvantageEstimator.REMAX:
+-                    # NOTE: REMAX needs one sampled rollout plus one greedy baseline per prompt.
+-                    # Keep them in a single agent-loop/vLLM request to avoid sending a second
+-                    # rollout after replicas have been put to sleep, which can leave async vLLM
+-                    # engines in an invalid state for multi-turn agent workloads.
+-                    gen_batch_output.non_tensor_batch["__do_sample__"] = np.ones(len(gen_batch_output), dtype=bool)
+-                    gen_baseline_batch = gen_batch.slice(0, None)
+-                    gen_baseline_batch.non_tensor_batch["__do_sample__"] = np.zeros(len(gen_baseline_batch), dtype=bool)
+-                    combined_gen_batch = DataProto.concat([gen_batch_output, gen_baseline_batch])
+-                    num_sampled_prompts = len(gen_batch_output)
+-                else:
+-                    combined_gen_batch = gen_batch_output
+-                    num_sampled_prompts = len(gen_batch_output)
++                filter_groups_config = self.config.algorithm.get("filter_groups", None)
++                filter_groups_enabled = bool(filter_groups_config and filter_groups_config.get("enable", False))
++                filter_groups_metric = filter_groups_config.get("metric", None) if filter_groups_enabled else None
++                if filter_groups_enabled and not filter_groups_metric:
++                    raise ValueError("algorithm.filter_groups.metric must be set when filter_groups.enable=True")
+ 
+                 is_last_step = self.global_steps >= self.total_training_steps
+                 with marked_timer("step", timing_raw):
+-                    # generate a batch
+-                    with marked_timer("gen", timing_raw, color="red"):
+-                        if curr_step_profile:
+-                            self.llm_server_manager.start_profile()
+-                        combined_gen_output = self.async_rollout_manager.generate_sequences(combined_gen_batch)
+-                        self.checkpoint_manager.sleep_replicas()
+-                        if curr_step_profile:
+-                            self.llm_server_manager.stop_profile()
++                    drop_incomplete_filter_step = False
++                    filtered_batches: list[DataProto] = []
++                    filtered_reward_tensors: list[torch.Tensor] = []
++                    filtered_reward_extra_infos: list[dict[str, Any]] = []
++                    filter_candidate_prompt_groups = 0
++                    filter_kept_prompt_groups = 0
++                    filter_rejected_prompt_groups = 0
++                    filter_malformed_prompt_groups = 0
++                    num_gen_batches = 0
++                    rollout_candidate_trajectories = 0
++                    rollout_candidate_response_cap_hits = 0
++                    rollout_candidate_response_len_sum = 0.0
++                    rollout_candidate_response_len_max = 0.0
++                    rollout_sleeping = False
++
++                    while True:
++                        num_gen_batches += 1
++                        batch: DataProto = DataProto.from_single_dict(batch_dict)
++                        batch.meta_info["temperature"] = self.config.actor_rollout_ref.rollout.temperature
++
++                        # add uid to batch
++                        batch.non_tensor_batch["uid"] = np.array(
++                            [str(uuid.uuid4()) for _ in range(len(batch.batch))], dtype=object
++                        )
++
++                        gen_batch = self._get_gen_batch(batch)
++
++                        # pass global_steps to trace
++                        gen_batch.meta_info["global_steps"] = self.global_steps
++                        gen_batch_output = gen_batch.repeat(repeat_times=rollout_n, interleave=True)
+ 
+-                        timing_raw.update(combined_gen_output.meta_info["timing"])
+-                        combined_gen_output.meta_info.pop("timing", None)
++                        if self.config.algorithm.adv_estimator == AdvantageEstimator.REMAX:
++                            # NOTE: REMAX needs one sampled rollout plus one greedy baseline per prompt.
++                            # Keep them in a single agent-loop/vLLM request to avoid sending a second
++                            # rollout after replicas have been put to sleep, which can leave async vLLM
++                            # engines in an invalid state for multi-turn agent workloads.
++                            gen_batch_output.non_tensor_batch["__do_sample__"] = np.ones(
++                                len(gen_batch_output), dtype=bool
++                            )
++                            gen_baseline_batch = gen_batch.slice(0, None)
++                            gen_baseline_batch.non_tensor_batch["__do_sample__"] = np.zeros(
++                                len(gen_baseline_batch), dtype=bool
++                            )
++                            combined_gen_batch = DataProto.concat([gen_batch_output, gen_baseline_batch])
++                            num_sampled_prompts = len(gen_batch_output)
++                        else:
++                            combined_gen_batch = gen_batch_output
++                            num_sampled_prompts = len(gen_batch_output)
++
++                        # generate a batch
++                        with marked_timer("gen", timing_raw, color="red"):
++                            if curr_step_profile:
++                                self.llm_server_manager.start_profile()
++                            combined_gen_output = self.async_rollout_manager.generate_sequences(combined_gen_batch)
++                            if curr_step_profile:
++                                self.llm_server_manager.stop_profile()
++
++                            for key, value in combined_gen_output.meta_info.get("timing", {}).items():
++                                timing_raw[key] = timing_raw.get(key, 0) + value
++                            combined_gen_output.meta_info.pop("timing", None)
++
++                        gen_batch_output = combined_gen_output.slice(0, num_sampled_prompts)
++                        if "__do_sample__" in gen_batch_output.non_tensor_batch:
++                            gen_batch_output.pop(non_tensor_batch_keys=["__do_sample__"])
++
++                        if self.config.algorithm.adv_estimator == AdvantageEstimator.REMAX:
++                            gen_baseline_output = combined_gen_output.slice(num_sampled_prompts, None)
++                            if "__do_sample__" in gen_baseline_output.non_tensor_batch:
++                                gen_baseline_output.pop(non_tensor_batch_keys=["__do_sample__"])
++
++                            if self.use_rm and "rm_scores" not in gen_baseline_output.batch.keys():
++                                if not rollout_sleeping:
++                                    self.checkpoint_manager.sleep_replicas()
++                                    rollout_sleeping = True
++                                baseline_reward = self._compute_reward_colocate(gen_baseline_output)
++                                gen_baseline_output = gen_baseline_output.union(baseline_reward)
++
++                            reward_baseline_tensor = gen_baseline_output.batch["rm_scores"].sum(dim=-1)
++                            batch.batch["reward_baselines"] = reward_baseline_tensor
++
++                            del gen_baseline_output
++                        del combined_gen_batch, combined_gen_output
++                        # repeat to align with repeated responses in rollout
++                        batch = batch.repeat(repeat_times=self.config.actor_rollout_ref.rollout.n, interleave=True)
++                        batch = batch.union(gen_batch_output)
++
++                        if "response_mask" not in batch.batch.keys():
++                            batch.batch["response_mask"] = compute_response_mask(batch)
++                        candidate_response_lengths = batch.batch["response_mask"].sum(dim=-1)
++                        rollout_candidate_trajectories += int(candidate_response_lengths.numel())
++                        rollout_candidate_response_cap_hits += int(
++                            (candidate_response_lengths >= batch.batch["responses"].size(1))
++                            .sum()
++                            .detach()
++                            .cpu()
++                            .item()
++                        )
++                        rollout_candidate_response_len_sum += float(
++                            candidate_response_lengths.float().sum().detach().cpu().item()
++                        )
++                        rollout_candidate_response_len_max = max(
++                            rollout_candidate_response_len_max,
++                            float(candidate_response_lengths.max().detach().cpu().item()),
++                        )
+ 
+-                    gen_batch_output = combined_gen_output.slice(0, num_sampled_prompts)
+-                    if "__do_sample__" in gen_batch_output.non_tensor_batch:
+-                        gen_batch_output.pop(non_tensor_batch_keys=["__do_sample__"])
++                        # compute global_valid tokens
++                        batch.meta_info["global_token_num"] = torch.sum(batch.batch["attention_mask"], dim=-1).tolist()
++                        # get images_seqlens
++                        images_seqlens_all = []
++                        for multi_modal_input in batch.non_tensor_batch["multi_modal_inputs"]:
++                            if "image_grid_thw" not in multi_modal_input.keys():
++                                continue
++                            images_seqlens_all.extend(multi_modal_input["images_seqlens"].tolist())
++                        batch.meta_info["images_seqlens"] = images_seqlens_all
++
++                        needs_colocated_reward_model = self.use_rm and "rm_scores" not in batch.batch.keys()
++                        if needs_colocated_reward_model and not rollout_sleeping:
++                            self.checkpoint_manager.sleep_replicas()
++                            rollout_sleeping = True
++
++                        with marked_timer("reward", timing_raw, color="yellow"):
++                            # compute reward model score
++                            if needs_colocated_reward_model:
++                                batch_reward = self._compute_reward_colocate(batch)
++                                batch = batch.union(batch_reward)
++
++                            # extract reward_tensor and reward_extra_infos_dict for training
++                            reward_tensor, reward_extra_infos_dict = extract_reward(batch)
++
++                        if not filter_groups_enabled:
++                            break
++
++                        (
++                            selected_batch,
++                            selected_reward_tensor,
++                            selected_reward_extra_infos,
++                            filter_metrics,
++                        ) = filter_groups_by_metric(
++                            batch=batch,
++                            reward_tensor=reward_tensor,
++                            reward_extra_infos_dict=reward_extra_infos_dict,
++                            rollout_n=rollout_n,
++                            metric=filter_groups_metric,
++                        )
++                        filter_candidate_prompt_groups += int(filter_metrics["filter_groups/candidate_prompt_groups"])
++                        filter_kept_prompt_groups += int(filter_metrics["filter_groups/kept_prompt_groups"])
++                        filter_rejected_prompt_groups += int(filter_metrics["filter_groups/rejected_prompt_groups"])
++                        filter_malformed_prompt_groups += int(filter_metrics["filter_groups/malformed_prompt_groups"])
++
++                        if len(selected_batch) > 0:
++                            filtered_batches.append(selected_batch)
++                            filtered_reward_tensors.append(selected_reward_tensor)
++                            filtered_reward_extra_infos.append(selected_reward_extra_infos)
++
++                        if filter_kept_prompt_groups >= self.config.data.train_batch_size:
++                            batch = DataProto.concat(filtered_batches)
++                            reward_tensor = torch.cat(filtered_reward_tensors, dim=0)
++                            reward_extra_infos_dict = _concat_reward_extra_infos(filtered_reward_extra_infos)
++                            batch, reward_tensor, reward_extra_infos_dict = trim_to_prompt_groups(
++                                batch=batch,
++                                reward_tensor=reward_tensor,
++                                reward_extra_infos_dict=reward_extra_infos_dict,
++                                train_prompt_batch_size=self.config.data.train_batch_size,
++                                rollout_n=rollout_n,
++                            )
++                            break
++
++                        max_num_gen_batches = int(filter_groups_config.get("max_num_gen_batches", 0))
++                        if max_num_gen_batches > 0 and num_gen_batches >= max_num_gen_batches:
++                            raise ValueError(
++                                f"DAPO filter_groups kept {filter_kept_prompt_groups} prompt groups, "
++                                f"but need {self.config.data.train_batch_size} after {num_gen_batches} gen batches. "
++                                f"candidate={filter_candidate_prompt_groups}, "
++                                f"rejected={filter_rejected_prompt_groups}, malformed={filter_malformed_prompt_groups}."
++                            )
+ 
+-                    if self.config.algorithm.adv_estimator == AdvantageEstimator.REMAX:
+-                        gen_baseline_output = combined_gen_output.slice(num_sampled_prompts, None)
+-                        if "__do_sample__" in gen_baseline_output.non_tensor_batch:
+-                            gen_baseline_output.pop(non_tensor_batch_keys=["__do_sample__"])
++                        if rollout_sleeping:
++                            self.checkpoint_manager.wake_up_replicas()
++                            rollout_sleeping = False
++
++                        try:
++                            batch_dict = next(train_data_iter)
++                            data_batches_consumed += 1
++                            data_progress_bar.update(1)
++                        except StopIteration:
++                            print(
++                                "DAPO filter_groups exhausted the train dataloader before collecting enough "
++                                f"qualified prompt groups: kept {filter_kept_prompt_groups}, "
++                                f"need {self.config.data.train_batch_size}. Dropping this incomplete update and "
++                                "ending the current dataloader pass."
++                            )
++                            drop_incomplete_filter_step = True
++                            break
+ 
+-                        if self.use_rm and "rm_scores" not in gen_baseline_output.batch.keys():
+-                            baseline_reward = self._compute_reward_colocate(gen_baseline_output)
+-                            gen_baseline_output = gen_baseline_output.union(baseline_reward)
++                    if drop_incomplete_filter_step:
++                        break
+ 
+-                        reward_baseline_tensor = gen_baseline_output.batch["rm_scores"].sum(dim=-1)
+-                        batch.batch["reward_baselines"] = reward_baseline_tensor
++                    if not rollout_sleeping:
++                        self.checkpoint_manager.sleep_replicas()
+ 
+-                        del gen_baseline_output
+-                    del combined_gen_batch, combined_gen_output
+-                    # repeat to align with repeated responses in rollout
+-                    batch = batch.repeat(repeat_times=self.config.actor_rollout_ref.rollout.n, interleave=True)
+-                    batch = batch.union(gen_batch_output)
++                    if filter_groups_enabled:
++                        metrics.update(
++                            {
++                                "filter_groups/enabled": 1.0,
++                                "filter_groups/gen_batches": float(num_gen_batches),
++                                "filter_groups/candidate_prompt_groups": float(filter_candidate_prompt_groups),
++                                "filter_groups/kept_prompt_groups": float(filter_kept_prompt_groups),
++                                "filter_groups/rejected_prompt_groups": float(filter_rejected_prompt_groups),
++                                "filter_groups/malformed_prompt_groups": float(filter_malformed_prompt_groups),
++                                "filter_groups/final_prompt_groups": float(len(batch) // rollout_n),
++                                "filter_groups/final_trajectories": float(len(batch)),
++                                "filter_groups/reject_ratio": (
++                                    float(filter_rejected_prompt_groups / filter_candidate_prompt_groups)
++                                    if filter_candidate_prompt_groups
++                                    else 0.0
++                                ),
++                            }
++                        )
++                    else:
++                        metrics["filter_groups/enabled"] = 0.0
++                    if rollout_candidate_trajectories > 0:
++                        metrics.update(
++                            {
++                                "rollout/candidate_trajectories": float(rollout_candidate_trajectories),
++                                "rollout/candidate_response_len_mean": (
++                                    rollout_candidate_response_len_sum / rollout_candidate_trajectories
++                                ),
++                                "rollout/candidate_response_len_max": rollout_candidate_response_len_max,
++                                "rollout/candidate_response_truncated_ratio": (
++                                    rollout_candidate_response_cap_hits / rollout_candidate_trajectories
++                                ),
++                            }
++                        )
++                    is_last_step = is_last_step or data_batches_consumed >= total_data_batches
+ 
+-                    if "response_mask" not in batch.batch.keys():
+-                        batch.batch["response_mask"] = compute_response_mask(batch)
+-                    # Balance the number of valid tokens across DP ranks.
++                    # Balance the number of valid tokens across DP ranks after DAPO filtering.
+                     # NOTE: This usually changes the order of data in the `batch`,
+                     # which won't affect the advantage calculation (since it's based on uid),
+                     # but might affect the loss calculation (due to the change of mini-batching).
+                     if self.config.trainer.balance_batch:
+-                        self._balance_batch(batch, metrics=metrics)
++                        balance_indices = self._balance_batch(batch, metrics=metrics)
++                        reward_tensor = reward_tensor[balance_indices]
++                        reward_extra_infos_dict = _select_reward_extra_infos(reward_extra_infos_dict, balance_indices)
+ 
+-                    # compute global_valid tokens
+                     batch.meta_info["global_token_num"] = torch.sum(batch.batch["attention_mask"], dim=-1).tolist()
+-                    # get images_seqlens
+-                    images_seqlens_all = []
+-                    for multi_modal_input in batch.non_tensor_batch["multi_modal_inputs"]:
+-                        if "image_grid_thw" not in multi_modal_input.keys():
+-                            continue
+-                        images_seqlens_all.extend(multi_modal_input["images_seqlens"].tolist())
+-                    batch.meta_info["images_seqlens"] = images_seqlens_all
+-                    with marked_timer("reward", timing_raw, color="yellow"):
+-                        # compute reward model score
+-                        if self.use_rm and "rm_scores" not in batch.batch.keys():
+-                            batch_reward = self._compute_reward_colocate(batch)
+-                            batch = batch.union(batch_reward)
+-
+-                        # extract reward_tensor and reward_extra_infos_dict for training
+-                        reward_tensor, reward_extra_infos_dict = extract_reward(batch)
++
++                    rollout_data_dir = self.config.trainer.get("rollout_data_dir", None)
++                    if rollout_data_dir:
++                        batch.batch["token_level_scores"] = reward_tensor
++                        self._log_rollout_data(batch, reward_extra_infos_dict, timing_raw, rollout_data_dir)
++
++                    batch, reward_tensor, truncation_metrics = truncate_batch_for_loss(
++                        batch,
++                        reward_tensor,
++                        self.config.data.get("loss_max_response_length", None),
++                    )
++                    metrics.update(truncation_metrics)
++                    batch.meta_info["global_token_num"] = torch.sum(batch.batch["attention_mask"], dim=-1).tolist()
++                    batch.meta_info["temperature"] = self.config.actor_rollout_ref.rollout.temperature
+ 
+                     # Operating Mode Selection:
+                     # - Bypass mode: Sets old_log_probs = rollout_log_probs (2 policies: π_rollout, π_θ)
+@@ -1585,11 +2015,6 @@ class RayPPOTrainer:
+                         actor_output_metrics = reduce_metrics(actor_output.meta_info["metrics"])
+                         metrics.update(actor_output_metrics)
+ 
+-                    # Log rollout generations if enabled
+-                    rollout_data_dir = self.config.trainer.get("rollout_data_dir", None)
+-                    if rollout_data_dir:
+-                        self._log_rollout_data(batch, reward_extra_infos_dict, timing_raw, rollout_data_dir)
+-
+                 # validate
+                 if self.config.trainer.test_freq > 0 and (
+                     is_last_step or self.global_steps % self.config.trainer.test_freq == 0
+@@ -1622,6 +2047,11 @@ class RayPPOTrainer:
+                     {
+                         "training/global_step": self.global_steps,
+                         "training/epoch": epoch,
++                        "training/data_batches_consumed": float(data_batches_consumed),
++                        "training/data_batches_total": float(total_data_batches),
++                        "training/data_progress": (
++                            float(data_batches_consumed / total_data_batches) if total_data_batches else 0.0
++                        ),
+                     }
+                 )
+                 # collect metrics
+@@ -1656,6 +2086,7 @@ class RayPPOTrainer:
+                         self.actor_rollout_wg.async_calls_finalize_fn_exec(blocking=True)
+                     pprint(f"Final validation metrics: {last_val_metrics}")
+                     progress_bar.close()
++                    data_progress_bar.close()
+                     return
+ 
+                 # this is experimental and may be changed/removed in the future
+@@ -1663,3 +2094,6 @@ class RayPPOTrainer:
+                 if hasattr(self.train_dataset, "on_batch_end"):
+                     # The dataset may be changed after each training batch
+                     self.train_dataset.on_batch_end(batch=batch)
++
++        progress_bar.close()
++        data_progress_bar.close()
+diff --git a/verl/utils/attention_utils.py b/verl/utils/attention_utils.py
+index ae66e537..a6764f26 100644
+--- a/verl/utils/attention_utils.py
++++ b/verl/utils/attention_utils.py
+@@ -14,6 +14,8 @@
+ 
+ from typing import Callable
+ 
++import torch
++
+ _index_first_axis, _pad_input, _rearrange, _unpad_input = None, None, None, None
+ 
+ 
+@@ -27,13 +29,39 @@ def _get_attention_functions() -> tuple[Callable, Callable, Callable, Callable]:
+     if is_torch_npu_available(check_device=False):
+         from verl.utils.npu_flash_attn_utils import index_first_axis, pad_input, rearrange, unpad_input
+     else:
+-        from flash_attn.bert_padding import index_first_axis, pad_input, rearrange, unpad_input
++        try:
++            from flash_attn.bert_padding import index_first_axis, pad_input, rearrange, unpad_input
++        except ModuleNotFoundError:
++            from einops import rearrange
++
++            index_first_axis = _torch_index_first_axis
++            pad_input = _torch_pad_input
++            unpad_input = _torch_unpad_input
+ 
+     _index_first_axis, _pad_input, _rearrange, _unpad_input = index_first_axis, pad_input, rearrange, unpad_input
+ 
+     return _index_first_axis, _pad_input, _rearrange, _unpad_input
+ 
+ 
++def _torch_index_first_axis(hidden_states: torch.Tensor, indices: torch.Tensor) -> torch.Tensor:
++    return hidden_states.index_select(0, indices)
++
++
++def _torch_unpad_input(hidden_states: torch.Tensor, attention_mask: torch.Tensor):
++    seqlens = attention_mask.sum(dim=-1, dtype=torch.int32)
++    indices = torch.nonzero(attention_mask.flatten(), as_tuple=False).flatten()
++    cu_seqlens = torch.nn.functional.pad(torch.cumsum(seqlens, dim=0, dtype=torch.int32), (1, 0))
++    max_seqlen_in_batch = int(seqlens.max().item()) if seqlens.numel() else 0
++    return _torch_index_first_axis(hidden_states.flatten(0, 1), indices), indices, cu_seqlens, max_seqlen_in_batch
++
++
++def _torch_pad_input(hidden_states: torch.Tensor, indices: torch.Tensor, batch: int, seqlen: int) -> torch.Tensor:
++    output_shape = (batch * seqlen, *hidden_states.shape[1:])
++    output = hidden_states.new_zeros(output_shape)
++    output.index_copy_(0, indices, hidden_states)
++    return output.reshape(batch, seqlen, *hidden_states.shape[1:])
++
++
+ def index_first_axis(*args, **kwargs):
+     """
+     Unified entry point for `index_first_axis` across CUDA and NPU backends.

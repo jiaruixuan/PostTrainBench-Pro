@@ -1,0 +1,4 @@
+interface:
+  display_name: "LLaMA-Factory Train Preflight"
+  short_description: "Catch data and frozen-path failures before GPU training"
+  default_prompt: "Use $llamafactory-train-preflight to validate this LLaMA-Factory training setup before train-run."

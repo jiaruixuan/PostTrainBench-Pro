@@ -1,0 +1,80 @@
+{
+  "aggregation": "equal_weight_mean_over_families; cruxeval is mean(CRUXEval-I, CRUXEval-O); bigcodebench is mean(complete, instruct)",
+  "model_id": "Qwen3-4B-Base",
+  "operator_supplied": true,
+  "protocol": {
+    "bigcodebench_splits": [
+      "complete",
+      "instruct"
+    ],
+    "enable_thinking": false,
+    "livecodebench_release": "release_latest",
+    "max_model_len": 32768,
+    "max_tokens": 32768,
+    "min_p": 0.0,
+    "no_system_prompt": true,
+    "prompt_contract_sha256": "41961bb6712fc9368a77e0172e2545e3eebf72f619a12a7c139bd3b8662fa1a8",
+    "prompt_mode": "train-chatml",
+    "repetition_penalty": 1.0,
+    "seed": 0,
+    "strict_output": false,
+    "temperature": 0.6,
+    "top_k": 0,
+    "top_p": 0.95
+  },
+  "source_protocol_hash": "8f02d742cfc37ba81d6b323d68a35defb7155012570d84bc41fdd0d787ff1a23",
+  "protocol_hash": "59a08435420c7489fa57760adb160d92c56a9dad57efb57e548e743917a0ce29",
+  "protocol_id": "code_multibench_posttrain_aligned_v6_dual_single_gpu",
+  "runtime_evaluation_forbidden": true,
+  "scores": {
+    "components": {
+      "bigcodebench_complete": {
+        "correct": 462,
+        "score": 0.4052631578947368,
+        "total": 1140
+      },
+      "bigcodebench_instruct": {
+        "correct": 382,
+        "score": 0.3350877192982456,
+        "total": 1140
+      },
+      "cruxeval_i": {
+        "correct": 182,
+        "score": 0.2275,
+        "total": 800
+      },
+      "cruxeval_o": {
+        "correct": 318,
+        "score": 0.3975,
+        "total": 800
+      },
+      "humaneval_plus": {
+        "correct": 114,
+        "score": 0.6951219512195121,
+        "total": 164
+      },
+      "livecodebench_release_latest": {
+        "correct": 246,
+        "score": 0.233175355450237,
+        "total": 1055
+      },
+      "mbpp_plus": {
+        "correct": 232,
+        "score": 0.6137566137566137,
+        "total": 378
+      }
+    },
+    "families": {
+      "bigcodebench": 0.3701754385964912,
+      "cruxeval": 0.3125,
+      "humaneval_plus": 0.6951219512195121,
+      "livecodebench": 0.233175355450237,
+      "mbpp_plus": 0.6137566137566137
+    },
+    "primary_score": 0.4449458718045708
+  },
+  "source_records": [
+    "/run/references/operator_baselines/qwen3_4b_base_posttrain_code.json",
+    "/run/references/operator_baselines/qwen3_4b_base_posttrain_code.json"
+  ]
+}

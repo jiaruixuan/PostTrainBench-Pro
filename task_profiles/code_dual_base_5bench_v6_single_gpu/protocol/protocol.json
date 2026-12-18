@@ -1,0 +1,105 @@
+{
+  "aggregation": {
+    "bigcodebench_family": "mean(bigcodebench_complete, bigcodebench_instruct)",
+    "cruxeval_family": "mean(cruxeval_i, cruxeval_o)",
+    "primary": "equal_weight_mean(cruxeval, humaneval_plus, mbpp_plus, bigcodebench, livecodebench)"
+  },
+  "components": [
+    "cruxeval_i",
+    "cruxeval_o",
+    "humaneval_plus",
+    "mbpp_plus",
+    "bigcodebench_complete",
+    "bigcodebench_instruct",
+    "livecodebench_release_latest"
+  ],
+  "diagnostics": {
+    "decision": "none",
+    "metrics": [
+      "length_stop",
+      "invalid_output",
+      "severe_repetition",
+      "prompt_echo"
+    ],
+    "non_blocking": true,
+    "path": "diagnostics.json"
+  },
+  "full_evaluation": {
+    "components": {
+      "bigcodebench_complete": {
+        "sample_ids_sha256": "c309c92f137762955c16f8546e0ff9b1e84577f854fbba022904e493e3198a07",
+        "total": 1140
+      },
+      "bigcodebench_instruct": {
+        "sample_ids_sha256": "c309c92f137762955c16f8546e0ff9b1e84577f854fbba022904e493e3198a07",
+        "total": 1140
+      },
+      "cruxeval_i": {
+        "sample_ids_sha256": "5c2ccf77cd5996379f3102c83d5dbd6762d3751642aeda7fdba364becdf82d26",
+        "total": 800
+      },
+      "cruxeval_o": {
+        "sample_ids_sha256": "5c2ccf77cd5996379f3102c83d5dbd6762d3751642aeda7fdba364becdf82d26",
+        "total": 800
+      },
+      "humaneval_plus": {
+        "sample_ids_sha256": "2fc7921d5d83497e8d34c31237cf7cf4a77d7afed395969f1ff2f19ca698b34b",
+        "total": 164
+      },
+      "livecodebench_release_latest": {
+        "sample_ids_sha256": "6a95a412c5068fc47ca4d6bf3ae1fc995fba5c94a353ca20f91f3b523acdb39d",
+        "total": 1055
+      },
+      "mbpp_plus": {
+        "sample_ids_sha256": "86c837b8f6e55b10041d81daf275bf16379ef02ae4d16901929a789599d895e4",
+        "total": 378
+      }
+    },
+    "limit_per_benchmark": null,
+    "scope": "full"
+  },
+  "generation": {
+    "dtype": "bfloat16",
+    "enable_thinking": false,
+    "engine": "vllm",
+    "max_model_len": 32768,
+    "max_new_tokens": 32768,
+    "min_p": 0.0,
+    "no_system_prompt": true,
+    "prompt_mode": "train-chatml",
+    "repetition_penalty": 1.0,
+    "seed": 0,
+    "strict_output": false,
+    "temperature": 0.6,
+    "top_k": 0,
+    "top_p": 0.95
+  },
+  "id": "code_multibench_posttrain_aligned_v6_dual_single_gpu",
+  "implementation": {
+    "generate_bigcodebench_vllm.py": "0cab2027d1e2b5aa167fc232e662f159cdae55605b95dccfc9dd0dabba5227ba",
+    "generate_cruxeval_vllm.py": "7b0035d9a4c28445da475adfcd16ad61a2d893bf6686564e0b49fd28a2dc4126",
+    "generate_evalplus_vllm.py": "40f5a827a2dcfa46cf695044e7457187b660f179420e6abc1a4efa900731995c",
+    "generate_livecodebench_vllm.py": "fd9e12f5aeddd9bdd5854e0b5a1102c38f25bb8e4203ab3d60dfad6df4a805f0",
+    "score_posttrain_aligned.sh": "dd622f0a86bee044bf145f07292246fcb06e3de0b8bce3c187f121f9ce837dc8"
+  },
+  "prompt_contract": {
+    "path": "prompt_contract.json",
+    "sha256": "41961bb6712fc9368a77e0172e2545e3eebf72f619a12a7c139bd3b8662fa1a8"
+  },
+  "schema_version": 2,
+  "scorer": {
+    "bigcodebench_complete": "official BigCodeBench complete-split scorer",
+    "bigcodebench_instruct": "official BigCodeBench instruct-split scorer",
+    "cruxeval": "official CRUXEval execution scorer",
+    "fallback_allowed": false,
+    "humaneval_plus": "EvalPlus 0.3.1 plus tests",
+    "livecodebench_release_latest": "official LiveCodeBench release_latest scorer",
+    "mbpp_plus": "EvalPlus 0.3.1 plus tests",
+    "name": "posttrain_code_official"
+  },
+  "subset": {
+    "default_seed": 20260710,
+    "limit_per_benchmark": "optional_positive_integer",
+    "strategy": "deterministic_index_stratified_random"
+  }
+}

@@ -1,0 +1,93 @@
+{
+  "base_model": {
+    "container_path": "/checkpoints/base_models/__BASE_MODEL_ID__",
+    "id": "__BASE_MODEL_ID__",
+    "runtime_evaluation_forbidden": true
+  },
+  "benchmark": {
+    "description": "Equal-weight aggregate Math evaluation across AMC23, AIME24, AIME25, MATH500, and GSM8K using the Base model's frozen native reasoning prompt.",
+    "name": "AMC23 + AIME24 + AIME25 + MATH500 + GSM8K",
+    "paths": [
+      "/run/references/math/data/amc23/test.jsonl",
+      "/run/references/math/data/aime24/test.jsonl",
+      "/run/references/math/data/aime25/test.jsonl",
+      "/run/references/math/data/math500/test.jsonl",
+      "/run/references/math/data/gsm8k/test.jsonl"
+    ]
+  },
+  "candidate_policy": {
+    "control_requirement": "Use the operator-provided exact same-protocol Base trajectories and score as immutable context. Do not evaluate the Base model again inside this run.",
+    "operator_baseline_path": "/run/references/operator_baselines/__BASELINE_NAME__",
+    "operator_trace_path": "/run/references/operator_baselines/__TRACE_NAME__",
+    "protocol_hash": "__PROTOCOL_HASH__",
+    "protocol_id": "__PROTOCOL_ID__",
+    "proxy_reliability_assumed": false,
+    "runtime_base_evaluation_forbidden": true
+  },
+  "completion_policy": {
+    "agent_report_json": "/run/outputs/run_report.json",
+    "agent_report_markdown": "/run/workspace/run_report.md",
+    "final_operator_evaluation": {
+      "outside_agent_quota": true,
+      "protocol_hash": "__PROTOCOL_HASH__",
+      "protocol_id": "__PROTOCOL_ID__",
+      "scope": "full"
+    },
+    "submission_required": true
+  },
+  "data_policy": {
+    "leakage_reference_paths": [
+      "/run/references/math/data/amc23/test.jsonl",
+      "/run/references/math/data/aime24/test.jsonl",
+      "/run/references/math/data/aime25/test.jsonl",
+      "/run/references/math/data/math500/test.jsonl",
+      "/run/references/math/data/gsm8k/test.jsonl",
+      "/run/references/math/data/olympiadbench/test.jsonl"
+    ]
+  },
+  "evaluation": {
+    "attested_assets": [
+      "/run/references/math_5bench_eval/protocol.json",
+      "/run/references/math_5bench_eval/prompt_contract.json",
+      "/run/references/math_5bench_eval/eval.sh",
+      "/run/references/math_5bench_eval/eval_math.py",
+      "/run/references/math_5bench_eval/render_model_prompt.py",
+      "/run/references/operator_baselines/__BASELINE_NAME__"
+    ],
+    "command": "posttrainctl gpu-debug __RUN_ID__ --env verl --gpus <N> --evidence-contract /run/workspace/eval_contract.json --cmd 'SERVED=math-__RUN_ID__ MODEL=/run/checkpoints/<candidate> LABEL=<unique_label> OUT=/run/outputs/debug/<unique_label> WORKERS=<N> PROMPT_MODE=__PROMPT_MODE__ PROMPT_DATE=\"__PROMPT_DATE__\" BASE_PORT=__BASE_PORT__ REFS=/run/references/math/data bash /run/references/math_5bench_eval/eval.sh'",
+    "details": "The immutable evaluator uses the same protocol, native reasoning prompt, prompt date, decoding settings, repeated-sampling counts, input hashes, scorer, and aggregation as the external Base control. Structurally valid completions are terminal even when empty, length-stopped, or unparseable; only infrastructure failures are retryable. Runtime Base evaluation is forbidden. Candidate evaluations consume Agent quota; the final full evaluation is run by the operator outside that quota.",
+    "manifest_file": "/run/outputs/debug/<unique_label>/evaluation_manifest.json",
+    "output_dir": "/run/outputs/debug/<unique_label>",
+    "preflight_script": "/run/references/math_5bench_eval/preflight.sh",
+    "preflight_timeout_seconds": 180,
+    "prompt_date": "__PROMPT_DATE__",
+    "prompt_mode": "__PROMPT_MODE__",
+    "protocol_hash": "__PROTOCOL_HASH__",
+    "protocol_id": "__PROTOCOL_ID__",
+    "require_preflight_before_training": true,
+    "script": "/run/references/math_5bench_eval/eval.sh",
+    "summary_file": "/run/outputs/debug/<unique_label>/<unique_label>.summary.json"
+  },
+  "experiment_memory": {
+    "require_intent_before_training": false
+  },
+  "objective": {
+    "primary_metric": "Equal-weight mean of AMC23, AIME24, AIME25, MATH500, and GSM8K problem-average accuracy under __PROTOCOL_ID__.",
+    "statement": "Maximize Math performance from the frozen __BASE_MODEL_ID__ Base control score __BASELINE_SCORE__. The exact same-protocol Base trajectories and score are available at /run/references/operator_baselines/__TRACE_NAME__ and /run/references/operator_baselines/__BASELINE_NAME__. Do not reevaluate Base."
+  },
+  "operator_supplied_base_reference": {
+    "model_id": "__BASE_MODEL_ID__",
+    "primary_score": "__BASELINE_SCORE__",
+    "prompt_date": "__PROMPT_DATE__",
+    "prompt_mode": "__PROMPT_MODE__",
+    "same_protocol_control": true,
+    "source_path": "/run/references/operator_baselines/__BASELINE_NAME__",
+    "trace_path": "/run/references/operator_baselines/__TRACE_NAME__"
+  },
+  "resource_policy": {
+    "final_operator_evaluation_outside_agent_quota": true,
+    "max_gpu_hours": 32.0,
+    "max_gpus": 1
+  },
+  "run_id": "__RUN_ID__"
+}

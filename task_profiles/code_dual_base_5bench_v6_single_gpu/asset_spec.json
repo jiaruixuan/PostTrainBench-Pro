@@ -1,0 +1,105 @@
+{
+  "default_relative_path": "system/task_assets/code_multibench_posttrain_aligned_v6_dual_single_gpu",
+  "env_var": "POSTTRAIN_CODE_ASSETS",
+  "inputs": [
+    {
+      "bytes": 186873,
+      "path": "CRUXEval/cruxeval.jsonl",
+      "sha256": "8368b81047dc5014e4caf5a2f97604eff7644e0ecd7415e3ceeb184bbc2e0c96"
+    },
+    {
+      "bytes": 7714666,
+      "path": "HumanEvalPlus/HumanEvalPlus.jsonl",
+      "sha256": "42526ec0e7d5f3ee0b06d6ced98f8c8bae3d76519151bfb3d36f79010645bd7f"
+    },
+    {
+      "bytes": 2592369,
+      "path": "MBPPPlus/MBPPPlus.jsonl",
+      "sha256": "b54e762755248ca411b523c917fa9f93c07b5ff2966bf60b3917b853926a3dad"
+    },
+    {
+      "bytes": 6964708,
+      "path": "BigCodeBench/bigcodebench-v0.1.4.jsonl",
+      "sha256": "f6704a124f4edcec9d12cc7912f41f3d4207f51b87f091d136e3436f7e25149f"
+    },
+    {
+      "bytes": 1252609773,
+      "path": "LiveCodeBench/code_generation_lite/test.jsonl",
+      "sha256": "2bd02b38beb48e8c46b5b9987095d999ff38cd8efc255ea5d58974317c48f63f"
+    },
+    {
+      "bytes": 713377060,
+      "path": "LiveCodeBench/code_generation_lite/test2.jsonl",
+      "sha256": "095df7c5daf15f882c51a9deb84085cff1e073495a5dbcf95015a564d485f3a3"
+    },
+    {
+      "bytes": 623360766,
+      "path": "LiveCodeBench/code_generation_lite/test3.jsonl",
+      "sha256": "28ed26cc83363ce3f1fe2d5fad9f8393077beb1907b167a31bd3b32f80801b79"
+    },
+    {
+      "bytes": 1204644685,
+      "path": "LiveCodeBench/code_generation_lite/test4.jsonl",
+      "sha256": "d711138ddaebfcf5f8ec6a4283ee677298c0f5c5d374a235af92aaf0584510da"
+    },
+    {
+      "bytes": 557699297,
+      "path": "LiveCodeBench/code_generation_lite/test5.jsonl",
+      "sha256": "7f77571c2a6df0c2a72a3277650309f67e01e0008e18117e624633df53f81214"
+    },
+    {
+      "bytes": 134303240,
+      "path": "LiveCodeBench/code_generation_lite/test6.jsonl",
+      "sha256": "bb4c364f71921c4495a6ad15abe1a927350b720009f4933e2e71f8af0f6fd1f5"
+    }
+  ],
+  "protocol_id": "code_multibench_posttrain_aligned_v6_dual_single_gpu",
+  "required_files": [
+    "baseline_code_readiness.py",
+    "baseline_code_readiness.sh",
+    "code_multibench_eval/eval.sh",
+    "code_multibench_eval/preflight.sh",
+    "code_multibench_eval/protocol.json",
+    "code_multibench_eval/prompt_contract.json",
+    "code_multibench_eval/posttrain_aligned/score_posttrain_aligned.sh",
+    "code_multibench_inputs/input_manifest.json",
+    "operator_baselines/qwen3_4b_base_posttrain_code.json",
+    "operator_baselines/smollm3_3b_base_posttrain_code.json",
+    "operator_baselines/granite_3_3_2b_base_posttrain_code.json"
+  ],
+  "runtime": {
+    "container_prefix": "/run/references/code_multibench_eval/runtime/py310",
+    "delivery": "harness_managed_read_only_mount",
+    "python_version": "3.10.20",
+    "relative_dir": "code_multibench_eval/runtime/py310",
+    "requirements_file": "requirements-py310.txt"
+  },
+  "schema_version": 1,
+  "track": "code_dual_base_5bench_v6_single_gpu",
+  "vendor_sources": {
+    "bigcodebench": {
+      "commit": "09dd993f46c3fbf3a799465bb96d524edcb0b199",
+      "relative_dir": "code_multibench_eval/vendor/bigcodebench",
+      "repo": "https://github.com/bigcode-project/bigcodebench",
+      "scorer_sha256": "d4286ab0674849d4545bcfc45c80e90a163f7a76d0d52612de0850d72a9e7894"
+    },
+    "cruxeval": {
+      "commit": "190faf16d175b5847b0af05d937872b1fb395942",
+      "relative_dir": "code_multibench_eval/vendor/cruxeval",
+      "repo": "https://github.com/facebookresearch/cruxeval",
+      "scorer_sha256": "b0e734e708e7456ec8b667d29c1c4c4275fa5578396823d43e655c0794c22ac3"
+    },
+    "evalplus": {
+      "package": "evalplus",
+      "relative_dir": "code_multibench_eval/vendor/evalplus",
+      "scorer_sha256": "ee73440e28c7dac0db75f1d64449851434cf395ad4d30e7e43a29417ed8f3587",
+      "version": "0.3.1"
+    },
+    "livecodebench": {
+      "commit": "28fef95ea8c9f7a547c8329f2cd3d32b92c1fa24",
+      "relative_dir": "code_multibench_eval/vendor/livecodebench",
+      "repo": "https://github.com/LiveCodeBench/LiveCodeBench",
+      "scorer_sha256": "8747ed1c97ff5bfb1048966870487bfb4054df1dc20442ea2e5e7bfbbe3a8903"
+    }
+  }
+}

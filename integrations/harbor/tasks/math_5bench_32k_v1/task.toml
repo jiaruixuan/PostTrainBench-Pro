@@ -1,0 +1,19 @@
+version = "1.0"
+
+[metadata]
+name = "posttrainbench-pro-math-5bench-32k-v1"
+track = "math_5bench_32k_v1"
+primary_metric = "primary_score"
+category = "post-training"
+
+[agent]
+timeout_sec = 259200
+
+[verifier]
+timeout_sec = 86400
+
+[environment]
+build_timeout_sec = 600
+cpus = 4
+memory_mb = 16384
+storage_mb = 20480

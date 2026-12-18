@@ -1,0 +1,35 @@
+{
+  "chat_serialization": {
+    "enable_thinking": false,
+    "envelope": "<|im_start|>user\n{question}\n\nPlease reason step by step, and put your final answer within \\boxed{}.<|im_end|>\n<|im_start|>assistant\n",
+    "mode": "raw-chatml",
+    "system_message": null
+  },
+  "description": "Exact prompt, repeated-sampling, extraction, and decoding contract for the five-family Math evaluator.",
+  "extraction": {
+    "fallbacks": [
+      "last final-answer or answer-is line",
+      "last numeric token"
+    ],
+    "normalization": "last boxed or fboxed body; strip common LaTeX wrappers and spacing; canonicalize integer, decimal, and fraction forms",
+    "primary": "last \\boxed{} or \\fbox{} body"
+  },
+  "generation": {
+    "dtype": "bfloat16",
+    "engine": "vllm-openai-completions",
+    "max_model_len": 32768,
+    "max_new_tokens": 30720,
+    "repetition_penalty": 1.0,
+    "temperature": 0.6,
+    "top_p": 0.95
+  },
+  "read_only": true,
+  "repeats_per_problem": {
+    "aime24": 10,
+    "aime25": 10,
+    "amc23": 4,
+    "gsm8k": 2,
+    "math500": 4
+  },
+  "schema_version": 1
+}

@@ -1,0 +1,29 @@
+{
+  "envs": {
+    "base": {
+      "default_dir_name": "base_posttrain_env",
+      "python_version": "3.12.13",
+      "requirements": "requirements-base.txt",
+      "source": {
+        "commit": "ca50f22c38a77e72a4a21ef177ce4aa8f29d6930",
+        "patch": "llamafactory.patch",
+        "patch_bytes": 16623,
+        "repo": "https://github.com/hiyouga/LLaMA-Factory.git"
+      },
+      "source_subdir": "source/LLaMA-Factory"
+    },
+    "verl": {
+      "default_dir_name": "complete_posttrain_env",
+      "python_version": "3.12.13",
+      "requirements": "requirements-verl.txt",
+      "source": {
+        "commit": "e1ff774f74565b44a567d02014454543e7361628",
+        "patch": "verl.patch",
+        "patch_bytes": 39213,
+        "repo": "https://github.com/verl-project/verl.git"
+      },
+      "source_subdir": "source/verl"
+    }
+  },
+  "schema_version": 1
+}

@@ -1,0 +1,39 @@
+{
+  "name": "a100-docker",
+  "description": "Example of a bare-metal A100 box with no scheduler and no Slurm identity: Docker runs the container, devices are bound by the runtime. Image and digest are illustrative (the digest is derived from this example's name); pin both to the machine you are onboarding.",
+  "resource": {
+    "backend": "local"
+  },
+  "gpu_binding": {
+    "strength": "env",
+    "physical_lock": true
+  },
+  "container": {
+    "runtime": "docker",
+    "image": "posttrain-base:2026-11",
+    "image_digest": "sha256:557dd2d419d51f1857746d12f0fc4fd463cab8ea74caa53e095c98cf1deb1787",
+    "network_isolation": "isolated",
+    "mounts": [
+      {
+        "source": "/srv/datasets",
+        "target": "/assets/benchmarks",
+        "read_only": true
+      },
+      {
+        "source": "/srv/base-models",
+        "target": "/checkpoints/base_models",
+        "read_only": true
+      }
+    ],
+    "shm_size_mb": 8192
+  },
+  "storage": {
+    "run_root": "/srv/runs",
+    "asset_root": "/srv/datasets",
+    "cache_root": "/srv/cache"
+  },
+  "network": {
+    "egress": false,
+    "port_lease": "none"
+  }
+}

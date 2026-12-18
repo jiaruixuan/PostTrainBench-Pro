@@ -1,0 +1,45 @@
+{
+  "name": "h100-example",
+  "description": "a Slurm site whose image lives on shared storage",
+  "resource": {
+    "backend": "slurm",
+    "partition": "gpu-h100",
+    "gres": "gpu:h100:8",
+    "limits": {
+      "cpus": 8,
+      "mem_mb": 65536
+    }
+  },
+  "gpu_binding": {
+    "strength": "device",
+    "physical_lock": true
+  },
+  "container": {
+    "runtime": "singularity",
+    "image": "/shared/posttrain/posttrain-environment/system/images/posttrain_base.sif",
+    "image_digest": "sha256:a622a47a0efe94614397f1fe27d73b9d1b2a33a8b4c7dfaabbcce01ce8653c31",
+    "network_isolation": "shared",
+    "overlay_size_mb": 16384,
+    "mounts": [
+      {
+        "source": "/shared/posttrain/datasets",
+        "target": "/assets/benchmarks",
+        "read_only": true
+      },
+      {
+        "source": "/shared/posttrain/base-models",
+        "target": "/checkpoints/base_models",
+        "read_only": true
+      }
+    ]
+  },
+  "storage": {
+    "run_root": "/shared/posttrain/posttrain-environment/system/runs",
+    "asset_root": "/shared/posttrain/datasets",
+    "cache_root": "/shared/posttrain/conda_envs"
+  },
+  "network": {
+    "egress": false,
+    "port_lease": "lease"
+  }
+}

@@ -1,0 +1,18 @@
+PostTrainBench-Pro
+Copyright 2026 PostTrainBench-Pro Contributors
+
+This product includes original framework code licensed under the Apache License,
+Version 2.0 (see LICENSE), together with the following third-party components:
+
+Vendored Berkeley Function Calling Leaderboard code and data originate from
+ShishirPatil/gorilla (https://github.com/ShishirPatil/gorilla).
+The upstream Apache License 2.0 is included with both the BFCL data and code.
+License text source: https://raw.githubusercontent.com/ShishirPatil/gorilla/main/LICENSE
+Retrieved 2026-12-03. Existing upstream source notices are retained.
+
+Vendored tau2-bench code originates from sierra-research/tau2-bench
+(https://github.com/sierra-research/tau2-bench); its MIT license is included
+under task_profiles/tooluse_bfcl_tau_v1/references/tau3_bench_eval/LICENSE.
+
+Framework-owned wrappers may differ from upstream runners; they implement the
+versioned evaluation protocols documented with each profile.

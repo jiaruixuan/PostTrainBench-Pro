@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# Machine-local site configuration for PostTrainBench-Pro.
+#
+# Quickest way to generate & verify this file:
+#   python3 tools/setup_site.py --detect
+#   python3 tools/setup_site.py --init-local config.local.sh
+#   python3 tools/setup_site.py --doctor
+#
+# Or copy manually: cp config.local.sh.example config.local.sh
+# Every other PT_* knob has a sensible default; see docs/environment-variables.md
+# for the full reference (60+ optional variables).
+
+# ============================================================================
+# 1. Deployment Choices (pick from the predefined options)
+# ============================================================================
+PT_BACKEND="${PT_BACKEND:-slurm}"           # slurm | local
+PT_CONTAINER="${PT_CONTAINER:-singularity}" # singularity | apptainer | docker
+PT_NET="${PT_NET:-isolated}"                # isolated | shared  (required; no default)
+
+# Required only when PT_BACKEND=slurm (leave empty for PT_BACKEND=local):
+PT_PARTITION="${PT_PARTITION:-}"
+PT_GPU_TYPE="${PT_GPU_TYPE:-h100}"          # e.g. h100 | a100 | l40s
+# Let Slurm allocate GPUs dynamically unless the runtime requires pinning.
+if [[ "$PT_BACKEND" == slurm && "$PT_CONTAINER" != docker ]]; then
+  PT_GPU_PIN="${PT_GPU_PIN:-0}"
+else
+  PT_GPU_PIN="${PT_GPU_PIN:-1}"
+fi
+
+# ============================================================================
+# 2. Machine Paths (fill in paths on this server)
+# ============================================================================
+# Singularity/Apptainer: path to .sif file.  Docker: image ref (e.g. posttrain-base:latest).
+PT_IMAGE="${PT_IMAGE:-/path/to/posttrain_base.sif}"
+PT_MODELS="${PT_MODELS:-/path/to/base-models}"
+PT_RUNS="${PT_RUNS:-/path/to/posttrain-system/runs}"
+
+# Training/eval Python envs (needed for Singularity/Apptainer host-mounted envs;
+# Docker sites that bake envs into the image can omit these two lines).
+PT_ENV_VERL="${PT_ENV_VERL:-/path/to/conda_envs/complete_posttrain_env}"
+PT_ENV_BASE="${PT_ENV_BASE:-/path/to/conda_envs/base_posttrain_env}"
+
+# ============================================================================
+# 3. Common Optional Overrides (uncomment only if your site needs them)
+# ============================================================================
+# Outbound HTTP(S) proxy for login-side agent and downloads:
+# PT_PROXY="${PT_PROXY:-http://127.0.0.1:7890}"
+
+# Bare-metal (local) or Docker sites require physical GPU pinning (PT_GPU_PIN=1)
+# and a per-run GPU assignment (can also be passed per command: PT_GPU=local:0 ...):
+# PT_GPU="${PT_GPU:-local:0}"
+
+# Singularity installed outside PATH (leave empty if on PATH or loaded via module):
+# PT_SINGULARITY_BIN="${PT_SINGULARITY_BIN:-}"
+
+# Agent CLI credentials (Codex / Claude / DSH / Grok / Antigravity):
+#   see examples/harnesses/harness.env.example and docs/environment-variables.md
+# Tool-use / Joint Tau-bench user-simulator API:
+#   export TAU_EXTERNAL_API_BASE=... TAU_EXTERNAL_API_KEY=...

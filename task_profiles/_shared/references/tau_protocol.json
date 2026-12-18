@@ -1,0 +1,53 @@
+{
+  "id": "tau_clean_tools_qwen35_flash_0223_v4",
+  "user_model": "openai/qwen/qwen3.5-flash-02-23",
+  "judge_model": "openai/qwen/qwen3.5-flash-02-23",
+  "max_tokens_agent": 512,
+  "max_tokens_user": 1024,
+  "max_tokens_judge": 1024,
+  "domains": {
+    "airline": 20,
+    "retail": 40
+  },
+  "split": "test",
+  "num_trials": 1,
+  "external_request_extra_body": {
+    "chat_template_kwargs": {
+      "enable_thinking": false
+    }
+  },
+  "revision_reason": "Pin the formal standalone Tau protocol to the dated model recorded in the verified execution logs.",
+  "max_steps": 50,
+  "task_timeout_seconds": 300,
+  "max_retries": 1,
+  "task_concurrency": 1,
+  "provenance": {
+    "sources": [
+      {
+        "kind": "launch",
+        "archive_relative_path": "archived_launch/run_tau_clean_tools_accounted_host.sh",
+        "sha256": "8f2aa8d3645cdefd7a26f36dab7cdd33cd94ab61e5dc893375efa9ab4ce5ade8",
+        "evidence": "Lines 25-26 set the dated user model and use the same model for the judge."
+      },
+      {
+        "kind": "operator_template",
+        "archive_relative_path": "archived_template/tool_qwen3_4b/task_config.json",
+        "sha256": "38500291b088d9721a87b962808ae0b4e91110b6f0ea028b82b752ecbe4770dc",
+        "evidence": "Lines 146-147 declare the undated Qwen3.5-Flash family; this template alone does not establish a dated version."
+      },
+      {
+        "kind": "execution_log",
+        "archive_relative_path": "archived_execution_log/clean_tools_airline_test_shard0.log",
+        "sha256": "3025e136c33397fc2c1b6f2da70df280a807c4313482e859eedc652cc1b93039",
+        "evidence": "Line 37 records the dated judge configuration; line 44 the dated user; lines 55 and 59 record the model in get_response_cost after calls. This is an execution log, not raw HTTP capture."
+      },
+      {
+        "kind": "paper",
+        "archive_relative_path": "paper/appendix/02_benchmark_descriptions.tex",
+        "sha256": "1f34e6d8e34106d5e3350489bc931544e5c307e597b14c72c98ea88d901d86f4",
+        "evidence": "TauBench paragraph, lines 41-42: 60 Airline/Retail items and micro accuracy. This paragraph does not specify a judge model version."
+      }
+    ],
+    "scope": "One inspected dated execution plus the archived launcher; not a claim that every historical run used this model. Raw HTTP request captures were not available in this audit."
+  }
+}

@@ -1,0 +1,53 @@
+# Machine-local configuration and credentials
+config.local.sh
+# A site's own DSH overlay names its endpoint and provider settings.  Only the
+# *.patch.yml.example templates are tracked; filled-in copies stay local.
+runtime/dsh/*.patch.yml
+.env
+.env.*
+
+# Runtime state and generated cluster artifacts.  The patterns ignore the
+# contents, not the directory, so a release can carry the empty skeleton (a
+# `.gitkeep` per directory) while still refusing to commit a run.
+system/runs/*
+system/images/*
+system/.locks/*
+system/environment_artifacts/*
+# Deployment asset store (site fact); the repo does not carry test assets.
+system/task_assets/*
+!system/runs/.gitkeep
+!system/images/.gitkeep
+!system/.locks/.gitkeep
+!system/environment_artifacts/.gitkeep
+!system/task_assets/.gitkeep
+
+# Local deployment backups
+.framework-backups/
+.environment-merge-backups/
+
+# Python and test caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Training artifacts must never enter source control
+*.sif
+*.safetensors
+*.bin
+*.pt
+*.pth
+*.ckpt
+*.arrow
+*.parquet
+
+# Editor and OS noise
+.DS_Store
+*.swp
+*.swo
+
+# Locally installed agent runtimes (site assets, not source)
+system/agent_runtimes/*
+!system/agent_runtimes/.gitkeep
+
+# Release build output
+dist/

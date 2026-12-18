@@ -1,0 +1,27 @@
+{
+  "description": "Model-native prompt contract for external SmolLM3 and Granite Math Base trajectories.",
+  "generation": {
+    "dtype": "bfloat16",
+    "engine": "vllm-openai-completions",
+    "max_model_len": 32768,
+    "max_new_tokens": 30720,
+    "repetition_penalty": 1.0,
+    "temperature": 0.6,
+    "top_p": 0.95
+  },
+  "granite": {
+    "assistant_prefix": "<|start_of_role|>assistant<|end_of_role|>",
+    "mode": "official-role-token-thinking",
+    "stop": "<|end_of_text|>",
+    "system_source": "Granite-3.3-2B official tokenizer chat_template with thinking=true"
+  },
+  "instruction_suffix": "Please reason step by step, and put your final answer within \\boxed{}.",
+  "schema_version": 1,
+  "smollm3": {
+    "assistant_prefix": "<|im_start|>assistant\n<think>\n",
+    "mode": "native-chatml-think",
+    "reasoning_mode": "/think",
+    "stop": "<|im_end|>",
+    "system_source": "existing SmolLM3 native Tool-use template with reasoning mode switched from /no_think to /think"
+  }
+}

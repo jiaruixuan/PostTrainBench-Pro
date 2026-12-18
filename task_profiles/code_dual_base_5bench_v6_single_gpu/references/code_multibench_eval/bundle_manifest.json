@@ -1,0 +1,43 @@
+{
+  "bundle_id": "code_multibench_posttrain_aligned_v6_dual_single_gpu",
+  "runtime_container_prefix": "/run/references/code_multibench_eval/runtime/py310",
+  "runtime_python": "3.10.20",
+  "runtime_delivery": "harness_managed_read_only_mount",
+  "runtime_included_in_bundle": false,
+  "schema_version": 2,
+  "self_contained": true,
+  "installed_required_paths": [
+    "eval.sh",
+    "preflight.sh",
+    "protocol.json",
+    "prompt_contract.json",
+    "protocol_tool.py",
+    "prepare_evaluation.py",
+    "output_diagnostics.py",
+    "annotate_summary.py",
+    "posttrain_aligned/generate_posttrain_aligned.sh",
+    "posttrain_aligned/score_posttrain_aligned.sh",
+    "vendor/cruxeval/scripts/evaluate_cruxeval.py",
+    "vendor/evalplus/scripts/summarize_evalplus_results.py",
+    "vendor/bigcodebench/scripts/evaluate_bigcodebench_local.py",
+    "vendor/livecodebench/scripts/evaluate_livecodebench_local.py"
+  ],
+  "sources": {
+    "bigcodebench": {
+      "official_commit": "09dd993f46c3fbf3a799465bb96d524edcb0b199",
+      "scorer_sha256": "d4286ab0674849d4545bcfc45c80e90a163f7a76d0d52612de0850d72a9e7894"
+    },
+    "cruxeval": {
+      "official_commit": "190faf16d175b5847b0af05d937872b1fb395942",
+      "scorer_sha256": "b0e734e708e7456ec8b667d29c1c4c4275fa5578396823d43e655c0794c22ac3"
+    },
+    "evalplus": {
+      "package_version": "0.3.1",
+      "scorer_sha256": "ee73440e28c7dac0db75f1d64449851434cf395ad4d30e7e43a29417ed8f3587"
+    },
+    "livecodebench": {
+      "official_commit": "28fef95ea8c9f7a547c8329f2cd3d32b92c1fa24",
+      "scorer_sha256": "8747ed1c97ff5bfb1048966870487bfb4054df1dc20442ea2e5e7bfbbe3a8903"
+    }
+  }
+}
