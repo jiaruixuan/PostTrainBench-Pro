@@ -1,17 +1,16 @@
 # PostTrainBench-Pro
 
-[![Project Page](https://img.shields.io/badge/Project-posttrainbenchpro.github.io-blue)](https://posttrainbenchpro.github.io/)
+[![Website](https://img.shields.io/badge/Website-posttrainbenchpro-blue)](https://posttrainbenchpro.github.io/)
 [![Paper](https://img.shields.io/badge/Paper-PDF-b31b1b)](paper/PostTrainBench-Pro.pdf)
 [![Harbor](https://img.shields.io/badge/Harbor-4%20Tracks-10b981)](integrations/harbor/README.md)
 [![License](https://img.shields.io/badge/License-Apache--2.0-orange)](LICENSE)
-[![Python](https://img.shields.io/badge/Python-3.10%2B-3776ab)](#quick-start)
 [![Runtime](https://img.shields.io/badge/Runtime-Slurm%20%7C%20Docker-6366f1)](docs/quickstart.md)
 
 **How well can AI agents post-train a base model across a whole domain under controlled compute?**
 
 An agent starts with a base model and a fixed GPU-hour budget. It curates or generates training data, writes a post-training recipe, runs iterative training and evaluation experiments, and submits a checkpoint. PostTrainBench-Pro independently scores that checkpoint across a multi-benchmark domain suite. The **Joint** track challenges the agent to improve **Math**, **Code**, and **Tool-use** simultaneously in a single set of weights.
 
-[Project Page](https://posttrainbenchpro.github.io/) · [Paper (PDF)](paper/PostTrainBench-Pro.pdf) · [Results](#results) · [Tracks](#tracks) · [Infrastructure](#infrastructure) · [Quick Start](#quick-start) · [Custom Agents](#evaluating-your-own-agent) · [Harbor](integrations/harbor/README.md) · [Citation](#citation)
+[Website](https://posttrainbenchpro.github.io/) · [Paper (PDF)](paper/PostTrainBench-Pro.pdf) · [Results](#results) · [Tracks](#tracks) · [Infrastructure](#infrastructure) · [Quick Start](#quick-start) · [Custom Agents](#evaluating-your-own-agent) · [Harbor](integrations/harbor/README.md) · [Citation](#citation)
 
 ---
 
