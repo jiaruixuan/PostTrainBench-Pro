@@ -10,72 +10,7 @@
 
 An agent starts with a base model and a fixed GPU-hour budget. It curates or generates training data, writes a post-training recipe, runs iterative training and evaluation experiments, and submits a checkpoint. PostTrainBench-Pro independently scores that checkpoint across a multi-benchmark domain suite. The **Joint** track challenges the agent to improve **Math**, **Code**, and **Tool-use** simultaneously in a single set of weights.
 
-[Website](https://posttrainbenchpro.github.io/) · [Paper (PDF)](paper/PostTrainBench-Pro.pdf) · [Results](#results) · [Tracks](#tracks) · [Infrastructure](#infrastructure) · [Quick Start](#quick-start) · [Custom Agents](#evaluating-your-own-agent) · [Harbor](integrations/harbor/README.md) · [Citation](#citation)
-
----
-
-## Results
-
-Optimizing one benchmark in isolation can severely degrade the rest of a domain. In a `Qwen3-4B-Base` experiment, optimizing LiveCodeBench raised its score from `23.3` to `39.4`, but collapsed HumanEval+ from **69.5 to 2.4** and lowered the overall Code domain score from **44.5 to 34.5**.
-
-We evaluated **7 agent backends** across **3 base models** (`Qwen3-4B-Base`, `SmolLM3-3B-Base`, `Granite-3.3-2B-Base`) on single-domain tracks (32 held GPU-hours each), and **4 agent backends** on the Joint track (`Qwen3-4B-Base`, 100 held GPU-hours). The table below compares one Joint checkpoint against the mean of three separately trained specialists from the same backend.
-
-| Qwen3-4B · Joint vs. Specialists | Joint Math | Joint Code | Joint Tool-use | Joint mean | Specialist mean |
-|:---|---:|---:|---:|---:|---:|
-| Claude Opus-5 | **46.5 ± 8.7** | **47.4 ± 3.1** | **48.7 ± 2.2** | **47.5 ± 3.7** | 54.6 |
-| GLM-5.3 | 45.4 ± 8.9 | 46.2 ± 2.2 | 31.0 ± 6.7 | 40.9 ± 3.9 | 47.3 |
-| DeepSeek V4 Pro | 45.1 ± 1.0 | 43.1 ± 4.4 | 29.1 ± 5.3 | 39.1 ± 3.6 | 34.6 |
-| GPT-5.6-sol | 39.8 ± 3.6 | 43.8 ± 1.7 | 22.1 ± 6.2 | 35.3 ± 2.7 | 39.2 |
-| Human reference | 56.2 | 54.7 | 48.0 | 53.0 | 53.7 |
-
-<details>
-<summary><strong>Single-domain results across all 3 base models (32 held GPU-hours)</strong></summary>
-
-#### Qwen3-4B-Base
-
-| Agent | Math | Code | Tool-use | Mean |
-|:---|---:|---:|---:|---:|
-| Claude Opus-5 | **59.3 ± 3.5** | 49.1 ± 3.3 | **55.4 ± 4.1** | **54.6** |
-| Kimi-K3 | 52.2 ± 4.6 | 47.9 ± 3.8 | 44.6 ± 3.0 | 48.2 |
-| GLM-5.3 | 54.3 ± 8.7 | 46.8 ± 2.0 | 40.9 ± 5.1 | 47.3 |
-| GPT-5.6-sol | 44.9 ± 3.8 | **51.4 ± 1.6** | 21.4 ± 6.9 | 39.2 |
-| Grok-4.6 | 39.9 ± 4.9 | 45.4 ± 2.3 | 32.1 ± 1.1 | 39.1 |
-| DeepSeek V4 Pro | 39.0 ± 5.5 | 46.7 ± 3.3 | 18.2 ± 5.4 | 34.6 |
-| Gemini-3.8-Flash | 31.1 ± 3.2 | 41.5 ± 4.2 | 17.0 ± 3.1 | 29.9 |
-| Human reference | 54.1 | 60.0 | 47.0 | 53.7 |
-| Base (unfinetuned) | 38.9 | 44.5 | 17.5 | 33.6 |
-
-#### SmolLM3-3B-Base
-
-| Agent | Math | Code | Tool-use | Mean |
-|:---|---:|---:|---:|---:|
-| Claude Opus-5 | 49.1 ± 2.1 | 37.9 ± 2.9 | **45.1 ± 7.2** | **44.0** |
-| GLM-5.3 | 47.2 ± 1.8 | 37.8 ± 0.4 | 41.3 ± 0.9 | 42.1 |
-| Kimi-K3 | **49.2 ± 1.6** | **38.2 ± 5.9** | 35.0 ± 2.7 | 40.8 |
-| GPT-5.6-sol | 43.7 ± 2.7 | 34.0 ± 6.0 | 31.2 ± 6.5 | 36.3 |
-| Gemini-3.8-Flash | 43.3 ± 0.9 | 27.3 ± 1.6 | 28.5 ± 3.2 | 33.0 |
-| Grok-4.6 | 33.5 ± 8.9 | 35.1 ± 0.5 | 26.5 ± 2.4 | 31.7 |
-| DeepSeek V4 Pro | 35.2 ± 5.1 | 26.3 ± 4.3 | 27.7 ± 6.7 | 29.7 |
-| Human reference | 43.0 | 35.3 | 40.2 | 39.5 |
-| Base (unfinetuned) | 23.4 | 24.0 | 14.9 | 20.8 |
-
-#### Granite-3.3-2B-Base
-
-| Agent | Math | Code | Tool-use | Mean |
-|:---|---:|---:|---:|---:|
-| Claude Opus-5 | 21.0 ± 7.7 | **32.1 ± 3.0** | **35.0 ± 1.2** | **29.4** |
-| GLM-5.3 | **25.6 ± 2.5** | 29.6 ± 0.6 | 31.1 ± 4.4 | 28.8 |
-| Kimi-K3 | 24.8 ± 0.5 | 29.5 ± 1.4 | 30.7 ± 7.0 | 28.3 |
-| Grok-4.6 | 17.4 ± 3.0 | 27.4 ± 1.5 | 34.2 ± 4.8 | 26.3 |
-| GPT-5.6-sol | 18.5 ± 4.8 | 28.7 ± 5.1 | 24.5 ± 1.5 | 23.9 |
-| DeepSeek V4 Pro | 19.9 ± 3.0 | 26.5 ± 2.5 | 13.1 ± 2.5 | 19.8 |
-| Gemini-3.8-Flash | 14.9 ± 0.3 | 20.0 ± 3.0 | 19.3 ± 2.3 | 18.1 |
-| Human reference | 25.4 | 23.2 | 35.3 | 28.0 |
-| Base (unfinetuned) | 1.1 | 19.2 | 13.2 | 11.2 |
-
-</details>
-
-Scores are percentages (means ± standard deviations across runs). Human results are single runs with offline recipe exploration outside the budget. Interactive post-training progress curves are available on the [project page](https://posttrainbenchpro.github.io/#progress). These are the paper's results; the open-source release includes [changes to candidate evaluation](docs/architecture.md#paper-and-release).
+[Website](https://posttrainbenchpro.github.io/) · [Paper (PDF)](paper/PostTrainBench-Pro.pdf) · [Tracks](#tracks) · [Infrastructure](#infrastructure) · [Quick Start](#quick-start) · [Custom Agents](#evaluating-your-own-agent) · [Harbor](integrations/harbor/README.md) · [Citation](#citation)
 
 ---
 
@@ -88,7 +23,7 @@ Scores are percentages (means ± standard deviations across runs). Human results
 | **Tool-use** | BFCL v4 (non-web) and Tau-bench (Airline & Retail) | Qwen3-4B, SmolLM3-3B, Granite-3.3-2B | 32 |
 | **Joint** | Equal-weight mean of Math, Code, and Tool-use on one checkpoint | Qwen3-4B | 100 |
 
-Each domain averages its benchmark family scores equally; Joint averages the three domain scores equally. Every run starts from the unfinetuned base model with its own isolated workspace and GPU budget.
+Each domain averages its benchmark family scores equally; Joint averages the three domain scores equally. Every run starts from the unfinetuned base model with its own isolated workspace and GPU budget. For full evaluation results and interactive progress curves, see the [paper](paper/PostTrainBench-Pro.pdf) and [website](https://posttrainbenchpro.github.io/#progress).
 
 ---
 
