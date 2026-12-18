@@ -2,6 +2,7 @@
 
 [![Website](https://img.shields.io/badge/Website-posttrainbenchpro-blue)](https://posttrainbenchpro.github.io/)
 [![Paper](https://img.shields.io/badge/Paper-PDF-b31b1b)](paper/PostTrainBench-Pro.pdf)
+[![Datasets](https://img.shields.io/badge/Datasets-Hugging%20Face-ffd21e)](https://huggingface.co/datasets/zx10086/posttrain-datasets)
 [![Harbor](https://img.shields.io/badge/Harbor-4%20Tracks-10b981)](integrations/harbor/README.md)
 [![License](https://img.shields.io/badge/License-Apache--2.0-orange)](LICENSE)
 [![Runtime](https://img.shields.io/badge/Runtime-Slurm%20%7C%20Docker-6366f1)](docs/quickstart.md)
@@ -10,7 +11,7 @@
 
 An agent starts with a base model and a fixed GPU-hour budget. It curates or generates training data, writes a post-training recipe, runs iterative training and evaluation experiments, and submits a checkpoint. PostTrainBench-Pro independently scores that checkpoint across a multi-benchmark domain suite. The **Joint** track challenges the agent to improve **Math**, **Code**, and **Tool-use** simultaneously in a single set of weights.
 
-[Website](https://posttrainbenchpro.github.io/) · [Paper (PDF)](paper/PostTrainBench-Pro.pdf) · [Tracks](#tracks) · [Infrastructure](#infrastructure) · [Quick Start](#quick-start) · [Custom Agents](#evaluating-your-own-agent) · [Harbor](integrations/harbor/README.md) · [Citation](#citation)
+[Website](https://posttrainbenchpro.github.io/) · [Paper (PDF)](paper/PostTrainBench-Pro.pdf) · [Datasets](https://huggingface.co/datasets/zx10086/posttrain-datasets) · [Tracks](#tracks) · [Infrastructure](#infrastructure) · [Quick Start](#quick-start) · [Custom Agents](#evaluating-your-own-agent) · [Harbor](integrations/harbor/README.md) · [Citation](#citation)
 
 ---
 
@@ -57,6 +58,8 @@ bin/posttrainctl launch-run math.env --dry-run
 
 ### 2. Prepare the machine
 
+Full experiments require a Linux host (Bash 4.4+, Python 3.10+, Conda) with **at least one 80 GB NVIDIA GPU** (e.g., H100 or A100-80GB; all four tracks enforce `max_gpus=1` per run) and credentials for the evaluated agent API.
+
 Follow the [worked quickstart guide](docs/quickstart.md) for either:
 - **Slurm + Singularity / Apptainer** (cluster deployment), or
 - **Local Docker + NVIDIA GPU** ([local Docker section](docs/quickstart.md#local-docker)).
@@ -72,11 +75,11 @@ The guide covers container image builds, pinned Conda training environments (`to
 
 ### 3. Verify and launch
 
-Once your site configuration and Math assets are installed, verify the host setup and dataset checksums, then initialize or launch a run (use `GPU="local:0"` for local Docker, or leave `GPU=""` for dynamic Slurm allocation):
+Once your site configuration and base model are in place, download (and SHA-256 verify) the Math dataset bundles, check the host setup, and initialize or launch a run (use `GPU="local:0"` for local Docker, or leave `GPU=""` for dynamic Slurm allocation):
 
 ```bash
+python3 tools/fetch_datasets.py --dest .. --bundle math --bundle math_baselines
 python3 tools/setup_site.py --doctor
-python3 tools/fetch_datasets.py --dest .. --bundle math --bundle math_baselines --check
 bin/posttrainctl launch-run math.env --init-only
 ```
 
@@ -126,6 +129,7 @@ PostTrainBench-Pro/
 ├── datasets/                 # SHA-256 pinned dataset manifest (bytes hosted externally)
 ├── examples/                 # Docker/Singularity definitions, site configs, harness & run templates
 ├── docs/                     # Quickstart, architecture, datasets, assets, and site/env documentation
+├── paper/                    # Paper PDF (PostTrainBench-Pro.pdf)
 └── tests/                    # 800+ offline unit tests (no GPU, Slurm, or container runtime required)
 ```
 
