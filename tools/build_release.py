@@ -188,7 +188,11 @@ def iter_source_files() -> list[tuple[Path, str]]:
         if path.parent != docs or path.name not in DOC_ALLOW:
             continue
         entries.append((path, str(path.relative_to(REPO))))
-    for extra in ("datasets/manifest.json", "datasets/README.md"):
+    for extra in (
+        "datasets/manifest.json",
+        "datasets/README.md",
+        "paper/PostTrainBench-Pro.pdf",
+    ):
         path = REPO / extra
         if path.is_file():
             entries.append((path, extra))
